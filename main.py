@@ -38,8 +38,11 @@ for path in (str(STANDINS_DIR), str(BASE_DIR)):
         sys.path.remove(path)
     sys.path.insert(0, path)
 
+import database  # noqa: E402  Isaac: the SQLite file receipts.db
 import receipts  # noqa: E402  Isaac: POST /receipts, GET /receipts/{no}/pdf
 import verify  # noqa: E402  Lawrence: GET /verify/{no}
+
+database.init_db()  # creates the receipts table the first time the app runs
 
 log = logging.getLogger("uvicorn.error")
 

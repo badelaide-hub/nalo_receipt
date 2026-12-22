@@ -8,6 +8,7 @@ __pycache__/
 *.db
 *.sqlite
 *.sqlite3
+*.pdf          # receipts made while testing
 *.pem
 *.key
 .env
