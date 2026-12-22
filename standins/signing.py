@@ -1,25 +1,46 @@
 """STAND-IN for Lawrence's signing.py. Follows the contract.
 
-The key pair is made fresh each time the app starts and is never written to
-disk, so receipts from an earlier run will not verify. Lawrence's real version
-keeps one key pair in a file that stays out of Git.
+Numbers come from Isaac's database: the next number after the receipts saved so
+far. The key pair is kept in standin-signing.key in the project folder (Git
+ignores *.key), so receipts stay Valid after a restart. Lawrence's real version
+decides how numbers and the key are really handled; it replaces this file just
+by being added to the project folder.
 """
 
 import base64
 import json
+import os
+from pathlib import Path
 
 from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-import _store
+import database
 
-_private_key = Ed25519PrivateKey.generate()
+KEY_FILE = Path(__file__).resolve().parent.parent / "standin-signing.key"
+
+
+def _load_or_make_key() -> Ed25519PrivateKey:
+    if KEY_FILE.exists():
+        return serialization.load_pem_private_key(KEY_FILE.read_bytes(), password=None)
+    key = Ed25519PrivateKey.generate()
+    pem = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                            serialization.NoEncryption())
+    KEY_FILE.write_bytes(pem)
+    os.chmod(KEY_FILE, 0o600)  # only this user can read it
+    return key
+
+
+_private_key = _load_or_make_key()
 _public_key = _private_key.public_key()
 
 
 def next_receipt_no() -> str:
-    with _store.lock:
-        return f"NALO-{len(_store.receipts) + 1:04d}"
+    # receipts.py holds a lock from here until the receipt is saved.
+    with database.get_conn() as conn:
+        count = conn.execute("SELECT COUNT(*) FROM receipts").fetchone()[0]
+    return f"NALO-{count + 1:04d}"
 
 
 def _as_text(data: dict) -> bytes:
