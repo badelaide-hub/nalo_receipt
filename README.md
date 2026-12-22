@@ -168,7 +168,7 @@ curl -X POST http://localhost:8000/receipts \
 
 - **Amount:** the form sends text (`"200.00"`). It is converted to **pesewas as a whole number** (`20000`), and that is what gets saved and signed. People, pages and API replies always see `200.00`.
 - **Date:** `YYYY-MM-DD` text, for example `2026-12-22`, saved, signed and printed the same way.
-- **Category:** the form offers Bulk SMS, Bulk Email, USSD, Airtime, Voice SMS, Payments, Training and Other. Whether the server accepts only these is still to be agreed.
+- **Category:** the form offers Bulk SMS, Bulk Email, USSD, Airtime, Voice SMS, Payments, Reseller and Other. **Other** opens a box to type the category (for example `Training`); the typed text is what gets sent, saved and signed. The server accepts any category text up to 50 characters.
 - **Limits** (the form and the server must agree): name up to 100 characters, reason up to 200, largest amount GHS 999,999,999.99.
 
 ### Functions

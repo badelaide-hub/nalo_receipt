@@ -25,6 +25,9 @@ SAMPLES = {
                         "voice campaigns and staff training for the Kumasi, Takoradi and "
                         "Tamale branches, January to December 2027, as agreed"),
              "date": "2026-12-22"},
+    "reseller": {"receipt_no": "NALO-0015", "name": "Kofi Boateng", "amount": 150000,
+                 "category": "Reseller", "reason": "Reseller starter bundle",
+                 "date": "2026-12-22"},
     "other": {"receipt_no": "NALO-0007", "name": "Kwame Asare", "amount": 5,
               "category": "Something new", "reason": "Test", "date": "2026-12-22"},
 }

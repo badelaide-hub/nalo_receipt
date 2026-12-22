@@ -70,7 +70,7 @@ html { scrollbar-gutter: stable; }
 .panel[data-category="airtime"]    { --cat: var(--cat-airtime);    --cat-tint: var(--cat-airtime-tint); }
 .panel[data-category="voice-sms"]  { --cat: var(--cat-voice-sms);  --cat-tint: var(--cat-voice-sms-tint); }
 .panel[data-category="payments"]   { --cat: var(--cat-payments);   --cat-tint: var(--cat-payments-tint); }
-.panel[data-category="training"]   { --cat: var(--cat-training);   --cat-tint: var(--cat-training-tint); }
+.panel[data-category="reseller"]   { --cat: var(--cat-reseller);   --cat-tint: var(--cat-reseller-tint); }
 .panel[data-category="other"]      { --cat: var(--cat-other);      --cat-tint: var(--cat-other-tint); }
 
 /* ---------- The form side ---------- */
@@ -222,7 +222,20 @@ html { scrollbar-gutter: stable; }
 .tile:has(input:checked) .tile-name { font-weight: 600; }
 .tile:has(input:checked) .tile-check { opacity: 1; transform: scale(1); }
 .tile:has(input:focus-visible) { outline: 2px solid var(--blue); outline-offset: 2px; }
-.field.has-error .tiles { outline: 1px solid var(--invalid); outline-offset: 4px; border-radius: 18px; }
+/* Red around the tiles only when none is chosen; a problem with the typed text marks the box instead */
+.field.has-error .tiles:not(:has(input:checked)) { outline: 1px solid var(--invalid); outline-offset: 4px; border-radius: 18px; }
+
+/* "Other": a box to type the category, right under the tiles */
+.other-field { margin-top: 14px; }
+.other-field[hidden] { display: none; }
+.other-field > label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.other-field:not([hidden]) { animation: other-in 180ms var(--ease-out); }
+@keyframes other-in { from { opacity: 0; transform: translateY(-4px); } }
 
 /* Shared line-icon style for inputs and buttons */
 .input > svg, .btn svg, .btn-text svg, .banner-icon, .preview-chevron, .result-mark svg {

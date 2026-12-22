@@ -8,6 +8,7 @@
   // Same limits as the server checks (Isaac's receipts.py). Keep them in step.
   const MAX_NAME = 100;
   const MAX_REASON = 200;
+  const MAX_CATEGORY = 50;
   const MAX_PESEWAS = 99999999999;   // GHS 999,999,999.99
   const TIMEOUT_MS = 15000;
 
@@ -38,6 +39,8 @@
     reason: $("#reason"),
   };
   const categoryInputs = Array.from(form.querySelectorAll('input[name="category"]'));
+  const otherField = $("#other-field");
+  const otherInput = $("#category-other");
 
   let sending = false;     // stops a second click making a second receipt
   let run = null;          // the current signing animation
@@ -65,9 +68,18 @@
 
   // ---------- Checks, shown once the person leaves a field ----------
 
+  const otherChosen = () => categoryInputs.some((input) => input.checked && input.dataset.key === "other");
+
+  // The category that will be sent. With "Other" it is what they typed; if that is
+  // one of our own names ("airtime"), it becomes that tile ("Airtime"), so the
+  // preview and the PDF give it the same colour.
   function selectedCategory() {
     const checked = categoryInputs.find((input) => input.checked);
-    return checked ? { value: checked.value, key: checked.dataset.key } : null;
+    if (!checked) return null;
+    if (checked.dataset.key !== "other") return { value: checked.value, key: checked.dataset.key, typed: null };
+    const typed = otherInput.value.trim().replace(/\s+/g, " ");
+    const known = categoryInputs.find((input) => input.dataset.key !== "other" && input.value.toLowerCase() === typed.toLowerCase());
+    return known ? { value: known.value, key: known.dataset.key, typed } : { value: typed, key: "other", typed };
   }
 
   const checks = {
@@ -81,7 +93,11 @@
       return parseAmount(inputs.amount.value).error || "";
     },
     category() {
-      return selectedCategory() ? "" : "Choose a category.";
+      const category = selectedCategory();
+      if (!category) return "Choose a category.";
+      if (category.typed === "") return "Type the category, or choose one above.";
+      if (category.typed && category.typed.length > MAX_CATEGORY) return `Use ${MAX_CATEGORY} characters or fewer. This has ${category.typed.length}.`;
+      return "";
     },
     reason() {
       const value = inputs.reason.value.trim();
@@ -95,16 +111,20 @@
     const field = form.querySelector(`[data-field="${name}"]`);
     const error = $(`#${name}-error`);
     field.classList.toggle("has-error", Boolean(message));
+    // For the category, the problem is either the tiles (none chosen) or the typed text.
+    const all = inputs[name] ? [inputs[name]] : [...categoryInputs, otherInput];
+    const bad = !message ? [] : inputs[name] ? [inputs[name]] : otherChosen() ? [otherInput] : categoryInputs;
+    for (const input of all) input.setAttribute("aria-invalid", String(bad.includes(input)));
     const box = field.querySelector(".input");
-    if (box) box.classList.toggle("is-invalid", Boolean(message));
-    const targets = inputs[name] ? [inputs[name]] : categoryInputs;
-    for (const input of targets) input.setAttribute("aria-invalid", message ? "true" : "false");
+    if (box) box.classList.toggle("is-invalid", bad.includes(box.querySelector("input, textarea")));
     error.textContent = message;
   }
 
   // Bring a field fully into view, label included, then put the cursor in it.
   function focusField(name) {
-    const target = name === "category" ? (categoryInputs.find((input) => input.checked) || categoryInputs[0]) : inputs[name];
+    const target = name !== "category" ? inputs[name]
+      : otherChosen() ? otherInput
+      : (categoryInputs.find((input) => input.checked) || categoryInputs[0]);
     const field = form.querySelector(`[data-field="${name}"]`);
     field.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
     target.focus({ preventScroll: true });
@@ -134,14 +154,15 @@
     $("#preview-sum").textContent = `GHS ${shown || "0.00"}`;   // no line break inside an amount
 
     const category = selectedCategory();
+    otherField.hidden = !otherChosen();
     const chip = out("category");
     chip.innerHTML = "";
-    if (category) {
+    if (category && category.value) {
       chip.textContent = category.value;
     } else {
       const empty = document.createElement("span");
       empty.className = "is-empty";
-      empty.textContent = "Not chosen";
+      empty.textContent = category ? "Other: type it" : "Not chosen";
       chip.append(empty);
     }
     receipt.dataset.category = category ? category.key : "other";
@@ -288,7 +309,7 @@
     generate.setAttribute("aria-busy", String(on));
     generateLabel.textContent = on ? "Making it happen…" : "Generate receipt";
     if (on) sheetTitle.textContent = "Making it happen…";   // on phones the button is behind the sheet
-    for (const el of [...Object.values(inputs), ...categoryInputs]) el.readOnly = on;
+    for (const el of [...Object.values(inputs), ...categoryInputs, otherInput]) el.readOnly = on;
     categoryInputs.forEach((input) => { input.disabled = on && !input.checked; });
   }
 
@@ -505,15 +526,33 @@
     if (amount.pesewas) inputs.amount.value = formatPesewas(amount.pesewas);
   });
 
+  // Chose "Other" with a tap or click: put the cursor straight in the box to type.
+  // With the keyboard, don't: arrow keys must keep moving between the tiles.
+  let pickedByPointer = false;
+  $(".tiles").addEventListener("pointerdown", () => { pickedByPointer = true; });
   categoryInputs.forEach((input) => input.addEventListener("change", () => {
     updatePreview();
+    if (input.dataset.key === "other" && input.checked) {
+      if (pickedByPointer) otherInput.focus();
+      if (!otherInput.value.trim()) { pickedByPointer = false; showError("category", ""); return; }   // not typed yet: no scolding
+    }
+    pickedByPointer = false;
     touched.add("category");
     checkField("category");
   }));
+  otherInput.addEventListener("input", () => {
+    updatePreview();
+    if (touched.has("category")) checkField("category");
+  });
+  otherInput.addEventListener("blur", () => {
+    if (sending || !otherChosen()) return;
+    touched.add("category");
+    checkField("category");
+  });
 
   // Warn before leaving with details typed but not yet sent, or while sending.
   window.addEventListener("beforeunload", (event) => {
-    const typed = Object.values(inputs).some((input) => input.value.trim());
+    const typed = [...Object.values(inputs), otherInput].some((input) => input.value.trim());
     if (sending || (!composeForm.hidden && typed)) {
       event.preventDefault();
       event.returnValue = "";

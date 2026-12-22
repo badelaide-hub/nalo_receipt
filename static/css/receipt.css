@@ -29,7 +29,7 @@
 .receipt[data-category="airtime"]    { --cat: var(--cat-airtime);    --cat-tint: var(--cat-airtime-tint); }
 .receipt[data-category="voice-sms"]  { --cat: var(--cat-voice-sms);  --cat-tint: var(--cat-voice-sms-tint); }
 .receipt[data-category="payments"]   { --cat: var(--cat-payments);   --cat-tint: var(--cat-payments-tint); }
-.receipt[data-category="training"]   { --cat: var(--cat-training);   --cat-tint: var(--cat-training-tint); }
+.receipt[data-category="reseller"]   { --cat: var(--cat-reseller);   --cat-tint: var(--cat-reseller-tint); }
 
 /* Slim band of the colour field with Nalo's slanted edge. Kept short to save ink. */
 .receipt-band {

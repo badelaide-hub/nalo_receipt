@@ -70,7 +70,7 @@
   --cat-airtime: #DC2626;    --cat-airtime-tint: #FFEBE6;   /* salmon, so it never matches the error pink */
   --cat-voice-sms: #7C3AED;  --cat-voice-sms-tint: #EEE7FF;
   --cat-payments: #0891B2;   --cat-payments-tint: #E0F7FC;
-  --cat-training: #B45309;   --cat-training-tint: #FCEFD9;
+  --cat-reseller: #A16207;   --cat-reseller-tint: #FBF3D2;   /* gold, clear of USSD's orange and the accent */
   --cat-other: #4B5563;      --cat-other-tint: #EEF0F3;
 
   /* Valid and invalid only. Always paired with a word and an icon. */

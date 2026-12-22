@@ -26,7 +26,7 @@
       <symbol id="i-airtime" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18h2"/></symbol>
       <symbol id="i-voice" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></symbol>
       <symbol id="i-payments" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3 10h18M7 14.5h3"/></symbol>
-      <symbol id="i-training" viewBox="0 0 24 24"><path d="m2.5 9 9.5-4.5L21.5 9 12 13.5z"/><path d="M6.5 11.2V16c0 1.2 2.5 3 5.5 3s5.5-1.8 5.5-3v-4.8M21.5 9v5"/></symbol>
+      <symbol id="i-reseller" viewBox="0 0 24 24"><path d="M4.5 4h15L21 9.5a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z"/><path d="M4.5 12.4V20h15v-7.6M10 20v-4.5h4V20"/></symbol>
       <symbol id="i-other" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18" cy="12" r="1.2"/></symbol>
       <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
       <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 4.5 5-4.5M5 20h14"/></symbol>
@@ -85,7 +85,7 @@
                   ("Bulk SMS", "bulk-sms", "sms"), ("Bulk Email", "bulk-email", "email"),
                   ("USSD", "ussd", "ussd"), ("Airtime", "airtime", "airtime"),
                   ("Voice SMS", "voice-sms", "voice"), ("Payments", "payments", "payments"),
-                  ("Training", "training", "training"), ("Other", "other", "other")] %}
+                  ("Reseller", "reseller", "reseller"), ("Other", "other", "other")] %}
                 <label class="tile" style="--c: var(--cat-{{ key }}); --t: var(--cat-{{ key }}-tint)">
                   <input class="visually-hidden" type="radio" name="category" value="{{ value }}" data-key="{{ key }}">
                   <span class="tile-icon"><svg aria-hidden="true"><use href="#i-{{ icon }}"/></svg></span>
@@ -93,6 +93,15 @@
                   <svg class="tile-check" aria-hidden="true"><use href="#i-check"/></svg>
                 </label>
                 {%- endfor %}
+              </div>
+              {#- Shown only when "Other" is chosen: the typed text becomes the category -#}
+              <div class="other-field" id="other-field" hidden>
+                <label for="category-other">Type the category</label>
+                <div class="input">
+                  <svg aria-hidden="true"><use href="#i-text"/></svg>
+                  <input id="category-other" name="category_other" type="text" autocomplete="off"
+                         placeholder="For example: Training" aria-describedby="category-error">
+                </div>
               </div>
               <p class="field-error" id="category-error" aria-live="polite"></p>
             </fieldset>
