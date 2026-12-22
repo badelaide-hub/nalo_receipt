@@ -22,6 +22,7 @@ Every receipt can be **shared** straight from the app: on phones and Macs, Share
 
 - [How a receipt moves through the app](#how-a-receipt-moves-through-the-app)
 - [Share and History](#share-and-history)
+- [Install it like an app](#install-it-like-an-app)
 - [Run it on your computer](#run-it-on-your-computer)
 - [Scan the QR code with a phone](#scan-the-qr-code-with-a-phone)
 - [Project layout and who owns what](#project-layout-and-who-owns-what)
@@ -68,6 +69,26 @@ On a phone the form gets the whole screen. The live receipt waits as a small pil
 **History** (`/history`, `history.py`, `static/js/history.js`). Newest first, ten to a page, grouped by day with each day's count and total. One search box finds a name, a reason, a category, a receipt number (`12`, `NALO-12` or `NALO-0012`) or an amount (`200`, `1,200.50`, `GHS 200`). Each search and page has its own address, so Back works and a link can be shared. On a computer the chosen receipt shows beside the list; on a phone it opens as a sheet from the bottom that closes with a swipe down, the Back button or Escape. Every receipt opened is checked against its signature again, so a receipt changed in the database shows as changed there too.
 
 **History shows every customer's name and amount to anyone who can open the app.** Before it goes online, decide with the team how staff sign in (see *Putting it online*).
+
+---
+
+## Install it like an app
+
+NALO Receipts installs on phones and computers and opens from its own icon, without the browser around it (`static/js/app.js`, `templates/partials/app_extras.html`).
+
+| Device | How |
+|---|---|
+| Android; Windows, Mac or Linux with Chrome or Edge | Press **Install** (phones: the card at the bottom; computers: **Install app** at the top), then confirm |
+| iPhone and iPad | Press **Install**. Apple has no install prompt, so a short guide shows the steps: **Share**, **Add to Home Screen**, **Add** |
+| Mac with Safari (macOS Sonoma or later) | Press **Install app**. The guide shows **File**, then **Add to Dock** |
+
+"Not now" hides the phone card for 14 days. Installing with the prompt needs `https`, or `localhost` on the same computer.
+
+**It needs the internet, and says so.** A receipt is only real once the server has signed it, so the app never pretends to work without a connection:
+
+- `static/js/sw.js` (served at `/sw.js`) keeps only the app's own files on the device: styles, scripts, fonts and logo. Pages, History, PDFs and checks always come live from the server.
+- No internet when **Generate** is pressed: the button says "Waiting for internet…" and the receipt is made once the connection returns. Cancel, or changing any detail, stops the wait.
+- No internet when opening a page: "Waiting for the internet" shows, and that page opens by itself once connected.
 
 ---
 
@@ -153,10 +174,11 @@ nalo_receipt/
 │   ├── history.html         The History page                                              Karlson
 │   ├── receipt.html         The A4 receipt template used for the PDF                      Karlson
 │   ├── verify.html          The page the QR code opens                                    Adelaide
+│   ├── reconnect.html       "Waiting for the internet"                                    Karlson
 │   ├── partials/seal.svg    The seal, made by tools/make_seal.py
 │   ├── partials/stamp.svg   The PAID date stamp, made by tools/make_stamp.py
 │   ├── partials/history_list.html   One page of History results (also sent alone when searching)
-│   ├── partials/topbar.html, app_head.html, icons.html, share_options.html
+│   ├── partials/topbar.html, app_head.html, icons.html, share_options.html, app_extras.html, …
 │   └── partials/words.html  Amount in words, shared by the PDF and History
 ├── static/
 │   ├── css/base.css         Colours, fonts, spacing, buttons: shared by every page and the PDF
@@ -165,9 +187,11 @@ nalo_receipt/
 │   ├── js/form.js           Form checks, live receipt, sending, every state
 │   ├── js/history.js        Search as you type, pages, the chosen receipt, the phone sheet
 │   ├── js/share.js          Share: the device's share drawer, or WhatsApp / Email / Copy link
+│   ├── js/app.js            Installing the app, and the "no internet" notes
+│   ├── js/sw.js             Service worker: keeps the app's own files on the device, nothing else
 │   ├── js/seal.js           The signing animation (window.NaloSeal), used by the form and verify page
-│   ├── manifest.webmanifest Lets phones add the app to the Home Screen
-│   ├── fonts/               Geist, stored locally so the app and PDF work offline
+│   ├── manifest.webmanifest The installed app's name, icon, colours and shortcuts
+│   ├── fonts/               Geist, stored locally, so nothing comes from outside servers
 │   └── img/                 NALO logo, the seal and the app icons
 └── tools/
     ├── make_seal.py         Draws the seal's curved text as shapes, so it looks the same everywhere
@@ -197,6 +221,8 @@ This is what lets four people build separately and still fit together. If it cha
 | `GET /qr/{receipt_no}.svg` | The QR code as an image, for the form's live receipt (extra, not in the original contract) |
 | `GET /history?q=&page=&open=` | The History page. `q` searches, `page` picks the page (10 a page), `open` shows one receipt (extra) |
 | `GET /receipts?q=&page=` | JSON list for History: `{"items": [...], "page": 1, "pages": 6, "total": 57, "per_page": 10, "q": "", "days": {...}}`. Each item has the six receipt fields, amount as `"200.00"`. Read only (extra) |
+| `GET /sw.js` | The service worker for the installed app (extra) |
+| `GET /reconnect` | "Waiting for the internet", shown by the service worker in place of a page (extra) |
 
 Example of creating a receipt from the command line:
 
@@ -345,6 +371,7 @@ The team pushes straight to `main`, so `main` is what everyone pulls and what a 
 | A real receipt says *Invalid* | Signing and verifying are not using identical data. Compare the six fields, the amount in pesewas and the date format on both sides |
 | `Address already in use` | Another server is on port 8000. Stop it, or use `--port 8001` |
 | Share shows WhatsApp, Email and Copy link instead of the phone's share drawer | The page is on plain `http`. Use the `https` address (see *Try Share on a phone*) or the live site |
+| No Install button on an Android phone | The page is on plain `http`, the app is already installed, or "Not now" was pressed in the last 14 days |
 | A change doesn't show on a phone | Pages ask for `form.js?v=...` with the time the file last changed, so a reload gets the new copy. If it still looks old, close the tab and open it again |
 
 ---
