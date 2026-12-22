@@ -33,7 +33,7 @@ FONT_SIZE = 10.2
 CORE_R = 29           # the orange centre the dot becomes
 
 INK = "#121417"
-ORANGE = "#ED7B32"
+ORANGE = "#FF812C"   # from the fill in Nalo's own logo SVG
 
 
 def curved_text_path() -> str:

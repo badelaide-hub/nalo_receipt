@@ -45,7 +45,7 @@
   --blue: #2563EB;           /* main button and links, from the login page */
   --blue-hover: #1D4ED8;
   --blue-tint: #EAF1FF;
-  --orange: #ED7B32;         /* logo orange: the dot and the seal only, never text on white */
+  --orange: #FF812C;         /* logo orange, read from Nalo's logo SVG: the dot and the seal only, never text on white */
   --orange-deep: #C2551A;    /* orange for thin lines that must show on white */
 
   /* Colour field (behind things, never under text) */
