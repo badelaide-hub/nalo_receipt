@@ -1,0 +1,180 @@
+<!doctype html>
+{#- Adelaide's verify page. Opened by the QR code on the PDF: GET /check/{receipt_no}.
+    main.py passes only receipt_no; the page asks GET /verify/{receipt_no} (the contract)
+    and shows Valid, Invalid or Not found. The seal pieces come from base.css, seal.css,
+    seal.js and partials/seal.svg, shared with the form page and the PDF. -#}
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Verify Receipt {{ receipt_no }} – NALO Receipts</title>
+  <meta name="theme-color" content="#F9FAFC">
+  <link rel="preload" href="/static/fonts/Geist-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/fonts/Geist-ExtraBold.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/css/base.css">
+  <link rel="stylesheet" href="/static/css/seal.css">
+  <style>
+    :root {
+      --warn-bg: #fef3c7;
+      --warn-fg: #92400e;
+    }
+    body {
+      min-height: 100dvh;
+      padding: 16px 16px 40px;
+      background: var(--page);
+    }
+    /* Nalo's colour field behind, with the portal's slanted edge; the work sits on white. */
+    .field {
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 220px;
+      clip-path: polygon(0 0, 100% 0, 100% 70%, 0 100%);
+      z-index: -1;
+    }
+    .wrap { position: relative; max-width: 520px; margin: 0 auto; }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      height: 44px;
+      padding: 0 18px 0 16px;
+      border-radius: var(--r-pill);
+      background: var(--white);
+    }
+    .brand-logo { width: 85px; height: 24px; background: url("/static/img/nalo-logo.svg") left center / contain no-repeat; }
+    .brand-divider { width: 1px; height: 18px; background: var(--line); }
+    .brand-name { font-size: var(--text-sm); font-weight: 600; }
+    .sheet {
+      position: relative;
+      margin-top: 20px;
+      padding: 28px 20px 20px;
+      border-radius: 24px;
+      background: var(--white);
+      box-shadow: var(--shadow-paper);
+    }
+    .seal { margin: 0 auto 18px; }
+    .banner {
+      border-radius: 14px;
+      padding: 18px 20px;
+      text-align: center;
+      background: #F3F4F6;
+      color: var(--ink);
+    }
+    .banner.valid { background: var(--valid-tint); color: #166534; }
+    .banner.invalid { background: var(--invalid-tint); color: #991b1b; }
+    .banner.not_found { background: var(--warn-bg); color: var(--warn-fg); }
+    .status { font-size: var(--text-xl); font-weight: 800; line-height: 1.1; letter-spacing: -0.03em; }
+    .sub { margin-top: 6px; font-size: var(--text-md); font-weight: 500; text-wrap: pretty; }
+    .sub .no { white-space: nowrap; }
+    .card { margin-top: 16px; }
+    .card[hidden] { display: none; }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 11px 0;
+      border-bottom: 1px solid var(--line-soft);
+    }
+    .row:last-child { border-bottom: 0; }
+    .label { color: var(--ink-soft); font-size: var(--text-sm); flex: none; }
+    .value { min-width: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+    .retry { margin-top: 14px; }
+    .retry[hidden] { display: none; }
+    .help { margin-top: 18px; color: var(--ink-faint); font-size: var(--text-xs); text-align: center; }
+  </style>
+  <script src="/static/js/seal.js" defer></script>
+</head>
+<body>
+  <div class="field nalo-field" aria-hidden="true"></div>
+  <main class="wrap">
+    <header class="brand">
+      <div class="brand-logo" role="img" aria-label="NALO Solutions"></div>
+      <span class="brand-divider" aria-hidden="true"></span>
+      <span class="brand-name">Receipt check</span>
+    </header>
+
+    <article class="sheet" id="sheet" data-receipt="{{ receipt_no }}">
+      <div class="seal" id="seal" data-state="empty">
+        <span class="seal-placeholder" id="seal-text">Checking</span>
+        {% include "partials/seal.svg" %}
+      </div>
+
+      <section class="banner" id="banner" aria-live="polite">
+        <h1 class="status" id="status">Checking receipt…</h1>
+        <p class="sub" id="sub"><span class="no">{{ receipt_no }}</span></p>
+        <button class="btn btn-dark retry" id="retry" type="button" hidden>Try again</button>
+      </section>
+
+      <section class="card" id="details" aria-label="Receipt details" hidden></section>
+      <noscript><p class="help">This check needs JavaScript. Turn it on, or call NALO on (+233) 302-311-489.</p></noscript>
+    </article>
+    <p class="help">Compare these details with the paper. A real NALO receipt shows the same number, name, amount and date.</p>
+  </main>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", async () => {
+      const sheet = document.getElementById("sheet");
+      const no = sheet.dataset.receipt;
+      const banner = document.getElementById("banner");
+      const status = document.getElementById("status");
+      const sub = document.getElementById("sub");
+      const details = document.getElementById("details");
+      const retry = document.getElementById("retry");
+      retry.addEventListener("click", () => location.reload());
+
+      // Text goes in with textContent, never innerHTML, so receipt details can't run as code.
+      function show(state, title, ...parts) {
+        banner.className = `banner ${state}`;
+        status.textContent = title;
+        sub.replaceChildren(...parts);
+      }
+      function number() {
+        const span = document.createElement("span");
+        span.className = "no";
+        span.textContent = no;
+        return span;
+      }
+
+      const run = NaloSeal.start(sheet, document.getElementById("seal"));
+      try {
+        const response = await fetch(`/verify/${encodeURIComponent(no)}`, { headers: { Accept: "application/json" } });
+        if (response.status === 404) {
+          run.stop();
+          document.getElementById("seal-text").textContent = "Not found";
+          show("not_found", "Receipt not found", "No record exists for ", number(), ".");
+          return;
+        }
+        if (!response.ok) throw new Error(`Server answered ${response.status}`);
+        const data = await response.json();
+        const valid = data.valid === true;
+        await run.finish(valid ? "signed" : "broken");
+        if (valid) {
+          show("valid", "Valid", "Receipt matches the recorded signature.");
+        } else {
+          show("invalid", "Invalid", "Compare the details below with the printed receipt. Do not accept it.");
+        }
+        // Same labels as the printed receipt, so the two are easy to compare.
+        for (const [label, key] of [["Receipt number", "receipt_no"], ["Amount received", "amount"], ["Received from", "name"],
+                                    ["For", "reason"], ["Category", "category"], ["Date", "date"]]) {
+          const row = document.createElement("div");
+          row.className = "row";
+          const name = document.createElement("span");
+          name.className = "label";
+          name.textContent = label;
+          const value = document.createElement("span");
+          value.className = key === "amount" ? "value tnum" : "value";
+          value.textContent = key === "amount" ? `GHS ${data[key]}` : (data[key] ?? "–");
+          row.append(name, value);
+          details.append(row);
+        }
+        details.hidden = false;
+      } catch (error) {
+        run.stop();
+        document.getElementById("seal-text").textContent = "Not checked";
+        show("not_found", "Could not check", "The server could not be reached. Check your connection and try again.");
+        retry.hidden = false;
+      }
+    });
+  </script>
+</body>
+</html>
