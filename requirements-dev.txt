@@ -1,0 +1,5 @@
+-r requirements.txt
+
+# Only for tests, not needed to run the app
+httpx          # FastAPI's TestClient
+zxing-cpp      # reads QR codes from images, to check the PDF's QR
