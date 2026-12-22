@@ -8,22 +8,24 @@ from pdf import make_pdf
 app = FastAPI()
 templates = Jinja2Templates(directory="templates")
 
+# Same six fields as the contract: amount in pesewas, date as YYYY-MM-DD.
 MOCK_RECEIPTS = {
-    "RCP-001": {
-        "receipt_no": "RCP-001",
-        "customer_name": "Baah Adelaide",
-        "currency": "GHS",
-        "total": "10,000.00",
-        "issued_at": "2026-12-22T15:00:00Z",
+    "NALO-0001": {
+        "receipt_no": "NALO-0001",
+        "name": "Baah Adelaide",
+        "amount": 1000000,  # GHS 10,000.00
+        "category": "Other",
+        "reason": "Test receipt",
+        "date": "2026-12-22",
         "valid": True,
     }
 }
 
 
 @app.get("/receipt.pdf")
-def receipt_pdf(request: Request, receipt_no: str = "RCP-001"):
+def receipt_pdf(request: Request, receipt_no: str = "NALO-0001"):
     base_url = os.getenv("PUBLIC_BASE_URL") or str(request.base_url).rstrip("/")
-    record = MOCK_RECEIPTS.get(receipt_no, {"receipt_no": receipt_no, "total": 0})
+    record = MOCK_RECEIPTS.get(receipt_no, {"receipt_no": receipt_no, "amount": 0})
     pdf_bytes = make_pdf(
         {
             **record,
