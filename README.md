@@ -4,6 +4,8 @@ Make a signed PDF receipt in a few seconds, and let anyone check it is genuine b
 
 Someone at NALO enters who paid, how much, the category and the reason. The app numbers the receipt, signs it with a digital signature, saves it and gives back a PDF. The PDF carries a QR code. Scanning it opens a page that checks the signature again and says **Valid**, **Invalid** or **Receipt not found**. If any saved detail is changed afterwards, even by one pesewa, the check fails.
 
+Every receipt can be **shared** straight from the app: on phones and Macs, Share opens the device's own share drawer (WhatsApp, Mail, AirDrop and so on) with the PDF attached. **History** finds any earlier receipt by name, number, amount or reason, ten to a page, to download or share it again. On a phone the app can be added to the Home Screen and opens like an app.
+
 <!-- Screenshots taken down for now. To show them again:
 1. Add the three files in docs/screenshots/ back to the repo.
 2. Remove the comment markers around this table.
@@ -19,6 +21,7 @@ Someone at NALO enters who paid, how much, the category and the reason. The app 
 ## Contents
 
 - [How a receipt moves through the app](#how-a-receipt-moves-through-the-app)
+- [Share and History](#share-and-history)
 - [Run it on your computer](#run-it-on-your-computer)
 - [Scan the QR code with a phone](#scan-the-qr-code-with-a-phone)
 - [Project layout and who owns what](#project-layout-and-who-owns-what)
@@ -48,6 +51,22 @@ Example: **Ama Mensah** pays **GHS 200.00** for **Training**.
 On the form page, the receipt's seal only closes after the server has confirmed the signature. An orange dot travels once around the receipt while it is being signed (under 1.2 seconds), and the download button appears as soon as the receipt exists. With *reduce motion* turned on in the phone or computer settings, the finished seal appears straight away.
 
 The receipt shows the amount in a pale panel, written in words underneath ("Two hundred Ghana cedis"), with a worn **PAID** date stamp beside it. On the form page the stamp is pressed on only when the signature is confirmed, at the same moment the seal closes.
+
+On a phone the form gets the whole screen. The live receipt waits as a small pill at the bottom that appears once a name or amount is typed, shows who paid and how much, steps aside while the keyboard is up, and opens the full receipt when tapped.
+
+---
+
+## Share and History
+
+**Share** (`static/js/share.js`). After a receipt is made, and on any receipt in History, there are two buttons: **Download PDF** and **Share**.
+
+- Where the browser can send files (Safari on iPhone, iPad and Mac; Chrome on Android, Windows and macOS), Share opens the device's own share drawer with the PDF file attached and a short message: who paid, how much, and the link to check it is genuine. The device decides which apps appear. On phones Share is the main button; on computers Download is.
+- Where it cannot (Firefox on computers, Chrome on Linux), Share opens a row of three: **WhatsApp** and **Email** with a link to the PDF, and **Copy link**.
+- Browsers only allow the share drawer on secure pages: `https`, or `localhost` on the same computer. Opened on a phone through `http://192.168.x.x:8000`, Share shows the row of three. To try the real drawer before the app is online, see *Try Share on a phone* below.
+
+**History** (`/history`, `history.py`, `static/js/history.js`). Newest first, ten to a page, grouped by day with each day's count and total. One search box finds a name, a reason, a category, a receipt number (`12`, `NALO-12` or `NALO-0012`) or an amount (`200`, `1,200.50`, `GHS 200`). Each search and page has its own address, so Back works and a link can be shared. On a computer the chosen receipt shows beside the list; on a phone it opens as a sheet from the bottom that closes with a swipe down, the Back button or Escape. Every receipt opened is checked against its signature again, so a receipt changed in the database shows as changed there too.
+
+**History shows every customer's name and amount to anyone who can open the app.** Before it goes online, decide with the team how staff sign in (see *Putting it online*).
 
 ---
 
@@ -104,13 +123,24 @@ A phone cannot open `localhost`, because on a phone that means the phone itself.
 
 `BASE_URL` is read by `main.py` (for the QR on the form page) and by `pdf.py` (for the QR on the PDF), so both always point to the same place. Receipts made before you changed `BASE_URL` keep the old address in their QR code.
 
+### Try Share on a phone
+
+Phones only open their share drawer on `https` pages. To try it before the app is online, run a second copy of the server with a home-made certificate for the laptop's address (made once with Python's `cryptography` package, which the app already uses):
+
+```bash
+BASE_URL=https://192.168.1.50:8443 uvicorn main:app --host 0.0.0.0 --port 8443 --ssl-keyfile key.pem --ssl-certfile cert.pem
+```
+
+Keep `key.pem` and `cert.pem` outside the repo (Git ignores `*.pem` anyway). The phone warns that the certificate isn't trusted, because nobody vouched for it; accept it once for testing. A real host gives a proper certificate, and the warning goes away.
+
 ---
 
 ## Project layout and who owns what
 
 ```
 nalo_receipt/
-├── main.py                  Joins every part into one app; the /check and /qr routes      Karlson
+├── main.py                  Joins every part into one app; /check, /qr and /history       Karlson
+├── history.py               Search and pages for History; GET /receipts (JSON list)       Karlson
 ├── receipts.py              POST /receipts, GET /receipts/{no}/pdf, input checks          Isaac
 ├── database.py              SQLite: save and load receipts                                Isaac
 ├── signing.py               Receipt numbers, Ed25519 sign and verify                      Lawrence
@@ -119,17 +149,25 @@ nalo_receipt/
 ├── test_server.py           Small mock server for testing the PDF and verify page         Adelaide
 ├── templates/
 │   ├── form.html            The form page with the live receipt                           Karlson
+│   ├── history.html         The History page                                              Karlson
 │   ├── receipt.html         The A4 receipt template used for the PDF                      Karlson
 │   ├── verify.html          The page the QR code opens                                    Adelaide
 │   ├── partials/seal.svg    The seal, made by tools/make_seal.py
-│   └── partials/stamp.svg   The PAID date stamp, made by tools/make_stamp.py
+│   ├── partials/stamp.svg   The PAID date stamp, made by tools/make_stamp.py
+│   ├── partials/history_list.html   One page of History results (also sent alone when searching)
+│   ├── partials/topbar.html, app_head.html, icons.html, share_options.html
+│   └── partials/words.html  Amount in words, shared by the PDF and History
 ├── static/
 │   ├── css/base.css         Colours, fonts, spacing, buttons: shared by every page and the PDF
-│   ├── css/form.css, receipt.css, seal.css
+│   ├── css/app.css          The shell every app page shares: colour field, top bar, tabs, Share row
+│   ├── css/form.css, history.css, receipt.css, seal.css
 │   ├── js/form.js           Form checks, live receipt, sending, every state
+│   ├── js/history.js        Search as you type, pages, the chosen receipt, the phone sheet
+│   ├── js/share.js          Share: the device's share drawer, or WhatsApp / Email / Copy link
 │   ├── js/seal.js           The signing animation (window.NaloSeal), used by the form and verify page
+│   ├── manifest.webmanifest Lets phones add the app to the Home Screen
 │   ├── fonts/               Geist, stored locally so the app and PDF work offline
-│   └── img/                 NALO logo and the seal
+│   └── img/                 NALO logo, the seal and the app icons
 ├── standins/                Temporary copies of parts not pushed yet (see below)
 └── tools/
     ├── make_seal.py         Draws the seal's curved text as shapes, so it looks the same everywhere
@@ -157,6 +195,8 @@ This is what lets four people build separately and still fit together. If it cha
 | `GET /verify/{receipt_no}` | JSON: `valid` (true or false) plus the six receipt fields |
 | `GET /check/{receipt_no}` | The verify page, opened by the QR code |
 | `GET /qr/{receipt_no}.svg` | The QR code as an image, for the form's live receipt (extra, not in the original contract) |
+| `GET /history?q=&page=&open=` | The History page. `q` searches, `page` picks the page (10 a page), `open` shows one receipt (extra) |
+| `GET /receipts?q=&page=` | JSON list for History: `{"items": [...], "page": 1, "pages": 6, "total": 57, "per_page": 10, "q": "", "days": {...}}`. Each item has the six receipt fields, amount as `"200.00"`. Read only (extra) |
 
 Example of creating a receipt from the command line:
 
@@ -296,6 +336,8 @@ The team pushes straight to `main`, so `main` is what everyone pulls and what a 
 | Every receipt says *Receipt not found* | The app is reading a different or new `receipts.db`. Start it from the project folder, and don't delete that file |
 | A real receipt says *Invalid* | Signing and verifying are not using identical data. Compare the six fields, the amount in pesewas and the date format on both sides |
 | `Address already in use` | Another server is on port 8000. Stop it, or use `--port 8001` |
+| Share shows WhatsApp, Email and Copy link instead of the phone's share drawer | The page is on plain `http`. Use the `https` address (see *Try Share on a phone*) or the live site |
+| A change doesn't show on a phone | Pages ask for `form.js?v=...` with the time the file last changed, so a reload gets the new copy. If it still looks old, close the tab and open it again |
 
 ---
 
