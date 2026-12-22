@@ -1,0 +1,174 @@
+/* NALO Receipts: shared design tokens and basics.
+   Used by the form page, the verify page and the PDF receipt.
+   Colours come from Nalo's live CSS where it could be read (portal and login,
+   December 2026). Official values from Nalo always win: change them here only. */
+
+/* Fonts: Geist, the font of Nalo's portal (SIL Open Font License, see
+   static/fonts/OFL.txt). Kept in static/fonts so nothing loads from outside. */
+@font-face { font-family: "Geist"; font-weight: 400; font-style: normal; font-display: swap; src: url("../fonts/Geist-Regular.woff2") format("woff2"); }
+@font-face { font-family: "Geist"; font-weight: 500; font-style: normal; font-display: swap; src: url("../fonts/Geist-Medium.woff2") format("woff2"); }
+@font-face { font-family: "Geist"; font-weight: 600; font-style: normal; font-display: swap; src: url("../fonts/Geist-SemiBold.woff2") format("woff2"); }
+@font-face { font-family: "Geist"; font-weight: 700; font-style: normal; font-display: swap; src: url("../fonts/Geist-Bold.woff2") format("woff2"); }
+@font-face { font-family: "Geist"; font-weight: 800; font-style: normal; font-display: swap; src: url("../fonts/Geist-ExtraBold.woff2") format("woff2"); }
+
+:root {
+  /* Core */
+  --ink: #121417;            /* text, from the portal's body colour */
+  --ink-soft: #4A5260;       /* secondary text, 7.6:1 on white */
+  --ink-faint: #6B7280;      /* hints and placeholders, 4.8:1 on white */
+  --line: #D9DDE3;           /* input borders and dividers */
+  --line-soft: #E9ECF0;
+  --white: #FFFFFF;
+  --page: #F9FAFC;           /* page background */
+  --dark: #202226;           /* dark pill button, from the portal */
+
+  --blue: #2563EB;           /* main button and links, from the login page */
+  --blue-hover: #1D4ED8;
+  --blue-tint: #EAF1FF;
+  --orange: #ED7B32;         /* logo orange: the dot and the seal only, never text on white */
+  --orange-deep: #C2551A;    /* orange for thin lines that must show on white */
+
+  /* Colour field (behind things, never under text) */
+  --field-blue: #3172F4;
+  --field-light-blue: #7BBAFF;
+  --field-sky: #1DC7FB;
+  --field-lavender: #A39DF3;
+  --field-violet: #9C3BE0;
+  --field-coral: #F09BA2;
+  --field-amber: #FCB647;
+
+  /* Pale cards, from the portal's product cards */
+  --pale-blue: #EAF1FF;
+  --pale-violet: #EEE7FF;
+  --pale-amber: #FCEFD9;
+  --pale-grey: #E6E6E6;
+
+  /* Categories: a strong colour for the round icon, a pale tint behind */
+  --cat-bulk-sms: #2563EB;   --cat-bulk-sms-tint: #EAF1FF;
+  --cat-bulk-email: #DB2777; --cat-bulk-email-tint: #FCE7F3;
+  --cat-ussd: #EA580C;       --cat-ussd-tint: #FFEDD5;
+  --cat-airtime: #DC2626;    --cat-airtime-tint: #FEE2E2;
+  --cat-voice-sms: #7C3AED;  --cat-voice-sms-tint: #EEE7FF;
+  --cat-payments: #0891B2;   --cat-payments-tint: #E0F7FC;
+  --cat-training: #B45309;   --cat-training-tint: #FCEFD9;
+  --cat-other: #4B5563;      --cat-other-tint: #EEF0F3;
+
+  /* Valid and invalid only. Always paired with a word and an icon. */
+  --valid: #15803D;   --valid-tint: #DCFCE7;
+  --invalid: #B91C1C; --invalid-tint: #FEE2E2;
+
+  /* Type */
+  --font: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --text-xs: 0.8125rem;   /* 13 */
+  --text-sm: 0.875rem;    /* 14 */
+  --text-md: 0.9375rem;   /* 15, Nalo's input size */
+  --text-base: 1rem;      /* 16 */
+  --text-lg: 1.25rem;     /* 20 */
+  --text-xl: 1.75rem;     /* 28 */
+  --text-2xl: 2.5rem;     /* 40 */
+  --text-3xl: 3.75rem;    /* 60, the portal's headline size */
+
+  /* Shape */
+  --r-panel: 28px;
+  --r-card: 20px;
+  --r-input: 12px;
+  --r-pill: 999px;
+
+  /* Space */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 20px;
+  --s-6: 24px; --s-8: 32px; --s-10: 40px; --s-12: 48px; --s-16: 64px;
+
+  /* Depth */
+  --shadow-paper: 0 1px 2px rgba(18, 20, 23, 0.06), 0 12px 32px -8px rgba(18, 20, 23, 0.18);
+  --shadow-panel: 0 24px 64px -24px rgba(23, 37, 84, 0.35);
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --fast: 150ms;
+  --medium: 240ms;
+}
+
+/* Basics */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: var(--text-base);
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--page);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+h1, h2, h3, p { margin: 0; }
+img, svg { display: block; max-width: 100%; }
+button, input, textarea, select { font: inherit; color: inherit; }
+a { color: var(--blue); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+a:hover { color: var(--blue-hover); }
+::selection { background: rgba(37, 99, 235, 0.18); color: var(--ink); }
+:where(input, textarea) { caret-color: var(--blue); }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.tnum { font-variant-numeric: tabular-nums; }
+.visually-hidden {
+  position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* The colour field: soft blends of Nalo's colours, made of gradients rather
+   than a blur filter, so it costs nothing on cheap phones and prints in PDFs. */
+.nalo-field {
+  background-color: var(--field-blue);
+  background-image:
+    radial-gradient(38% 46% at 50% 0%, rgba(252, 182, 71, 0.95), rgba(252, 182, 71, 0) 100%),
+    radial-gradient(34% 50% at 8% 20%, rgba(29, 199, 251, 0.9), rgba(29, 199, 251, 0) 100%),
+    radial-gradient(40% 55% at 95% 18%, rgba(163, 157, 243, 0.95), rgba(163, 157, 243, 0) 100%),
+    radial-gradient(42% 52% at 88% 90%, rgba(156, 59, 224, 0.85), rgba(156, 59, 224, 0) 100%),
+    radial-gradient(46% 48% at 45% 105%, rgba(240, 155, 162, 0.9), rgba(240, 155, 162, 0) 100%),
+    radial-gradient(55% 60% at 0% 85%, rgba(123, 186, 255, 0.95), rgba(123, 186, 255, 0) 100%);
+}
+
+/* Pill buttons, as on the portal and the login page */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
+  min-height: 48px; padding: 0 var(--s-6);
+  border: 1px solid transparent; border-radius: var(--r-pill);
+  font-size: var(--text-md); font-weight: 600; line-height: 1;
+  text-decoration: none; cursor: pointer;
+  transition: background-color var(--fast) var(--ease-out), border-color var(--fast) var(--ease-out),
+              transform var(--fast) var(--ease-out);
+}
+.btn:active:not(:disabled) { transform: scale(0.98); }
+.btn:disabled, .btn[aria-disabled="true"] { cursor: not-allowed; }
+.btn-primary { background: var(--blue); color: var(--white); }
+.btn-primary:hover:not(:disabled) { background: var(--blue-hover); color: var(--white); }
+.btn-primary:disabled { background: #93B0F3; }
+.btn-dark { background: var(--dark); color: #FAFAFA; }
+.btn-dark:hover { background: #000; color: #FAFAFA; }
+.btn-ghost { background: var(--white); color: var(--ink); border-color: var(--line); }
+.btn-ghost:hover { border-color: #B8BFC9; color: var(--ink); }
+.btn svg { width: 18px; height: 18px; flex: none; }
+
+/* Inputs: thin grey border, softer corners, a small line icon inside */
+.input {
+  display: flex; align-items: center; gap: var(--s-3);
+  min-height: 50px; padding: 0 var(--s-4);
+  background: var(--white);
+  border: 1px solid var(--line); border-radius: var(--r-input);
+  transition: border-color var(--fast) var(--ease-out), box-shadow var(--fast) var(--ease-out);
+}
+.input:hover { border-color: #B8BFC9; }
+.input:focus-within { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15); }
+.input > svg { width: 18px; height: 18px; flex: none; color: var(--ink-faint); }
+.input input, .input textarea {
+  flex: 1; min-width: 0; padding: 13px 0;
+  border: 0; outline: 0; background: transparent;
+  font-size: var(--text-md);
+}
+.input :is(input, textarea)::placeholder { color: var(--ink-faint); opacity: 1; }
+.input.is-invalid { border-color: var(--invalid); }
+.input.is-invalid:focus-within { box-shadow: 0 0 0 3px rgba(185, 28, 28, 0.15); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
