@@ -7,7 +7,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Verify Receipt {{ receipt_no }} – NALO Receipts</title>
+  <title>Check receipt {{ receipt_no }} – NALO Receipts</title>
   <meta name="theme-color" content="#F9FAFC">
   <link rel="preload" href="/static/fonts/Geist-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/static/fonts/Geist-ExtraBold.woff2" as="font" type="font/woff2" crossorigin>
@@ -69,20 +69,31 @@
     .card { margin-top: 16px; }
     .card[hidden] { display: none; }
     .row {
-      display: flex;
+      display: grid;
+      grid-template-columns: 7.25rem minmax(0, 1fr);
       align-items: baseline;
-      justify-content: space-between;
-      gap: 16px;
+      gap: 12px;
       padding: 11px 0;
       border-bottom: 1px solid var(--line-soft);
     }
     .row:last-child { border-bottom: 0; }
-    .label { color: var(--ink-soft); font-size: var(--text-sm); flex: none; }
-    .value { min-width: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+    .label { color: var(--ink-soft); font-size: var(--text-sm); }
+    .value { min-width: 0; font-weight: 600; overflow-wrap: break-word; }
+    /* The amount is what a forger would change, so it reads first and large, as on the paper:
+       label above, number on its own line. */
+    .row:has(> [data-key="amount"]) { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+    .value[data-key="amount"] {
+      font-size: clamp(1.375rem, 6.4vw, 1.75rem);
+      font-weight: 800;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
     .value.is-waiting { color: var(--ink-faint); font-weight: 400; }
     .retry { margin-top: 14px; }
     .retry[hidden] { display: none; }
-    .help { margin-top: 18px; color: var(--ink-faint); font-size: var(--text-xs); text-align: center; }
+    .help { margin-top: 18px; color: var(--ink-soft); font-size: var(--text-sm); text-align: center; text-wrap: pretty; }
+    .help a { font-weight: 600; white-space: nowrap; }
   </style>
   <script src="/static/js/seal.js" defer></script>
 </head>
@@ -114,7 +125,7 @@
         <div class="row"><span class="label">{{ label }}</span><span class="value is-waiting{{ ' tnum' if key == 'amount' }}" data-key="{{ key }}">…</span></div>
         {%- endfor %}
       </section>
-      <noscript><p class="help">This check needs JavaScript. Turn it on, or call NALO on (+233) 302-311-489.</p></noscript>
+      <noscript><p class="help">This check needs JavaScript. Turn it on, or call NALO on <a href="tel:+233302311489">(+233) 302-311-489</a>.</p></noscript>
     </article>
     <p class="help" id="help">Compare these details with the paper. A real NALO receipt shows the same number, name, amount and date.</p>
   </main>
@@ -136,6 +147,13 @@
         status.textContent = title;
         sub.replaceChildren(...parts);
       }
+      // NALO's number as a link, so a phone can call it with one tap.
+      function callNalo() {
+        const link = document.createElement("a");
+        link.href = "tel:+233302311489";
+        link.textContent = "(+233) 302-311-489";
+        return link;
+      }
       function number() {
         const span = document.createElement("span");
         span.className = "no";
@@ -152,8 +170,8 @@
           details.hidden = true;
           document.getElementById("seal-text").textContent = "Not found";
           show("not_found", "Receipt not found", "No record exists for ", number(), ".");
-          document.getElementById("help").textContent =
-            "Check that the number on the paper matches this one. If it does, contact NALO on (+233) 302-311-489 before accepting it.";
+          document.getElementById("help").replaceChildren(
+            "Check that the number on the paper matches this one. If it does, call NALO on ", callNalo(), " before accepting it.");
           return;
         }
         if (!response.ok) throw new Error(`Server answered ${response.status}`);
@@ -161,16 +179,17 @@
         const valid = data.valid === true;
         await run.finish(valid ? "signed" : "broken");
         if (valid) {
-          show("valid", "Valid", "Receipt matches the recorded signature.");
+          show("valid", "Valid", "NALO signed this receipt, and its record has not been changed.");
         } else {
-          show("invalid", "Invalid", "Compare the details below with the printed receipt. Do not accept it.");
+          show("invalid", "Invalid", "Do not accept this receipt. Its details were changed after NALO signed it.");
+          document.getElementById("help").replaceChildren("To report it, call NALO on ", callNalo(), ".");
         }
         // Same labels as the printed receipt, so the two are easy to compare.
         for (const value of details.querySelectorAll("[data-key]")) {
           const key = value.dataset.key;
           // The API sends "1200.50"; the paper prints "1,200.50", so add the commas here.
           const money = (text) => String(text).replace(/^\d+/, (whole) => whole.replace(/\B(?=(\d{3})+$)/g, ","));
-          value.textContent = key === "amount" ? `GHS ${money(data[key])}` : (data[key] ?? "–");
+          value.textContent = key === "amount" ? `GHS\u00A0${money(data[key])}` : (data[key] ?? "–");
           value.classList.remove("is-waiting");
         }
         details.removeAttribute("aria-busy");
