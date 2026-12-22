@@ -67,7 +67,7 @@
   stroke-dashoffset: 0.1;
   stroke: var(--invalid);
 }
-.seal[data-state="broken"] .seal-text { opacity: 0.35; }
+.seal[data-state="broken"] .seal-text { opacity: 0.14; }   /* a broken seal must not still read "digitally signed" */
 .seal[data-state="broken"] .seal-core { fill: var(--invalid-tint); }
 .seal[data-state="broken"] .seal-check { display: none; }
 .seal[data-state="broken"] .seal-cross { display: inline; color: var(--invalid); }
@@ -95,9 +95,11 @@
 .trace.is-waiting .trace-dot { animation: trace-wait 900ms ease-in-out infinite alternate; }
 .trace.is-stopped .trace-line { stroke: #A3AAB5; }   /* stays exactly as far as it got */
 .trace.is-stopped .trace-dot { fill: #A3AAB5; }
+.trace.is-stopped { animation: trace-out 400ms ease 1.6s forwards; }   /* seen, then out of the way */
 .trace.is-leaving { opacity: 0; transition: opacity 300ms ease; }
 
 @keyframes trace-wait { to { opacity: 0.35; } }
+@keyframes trace-out { to { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   .seal *, .trace * { animation: none !important; }
