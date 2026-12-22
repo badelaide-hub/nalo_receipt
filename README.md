@@ -128,7 +128,7 @@ nalo_receipt/
 └── docs/screenshots/        Pictures used in this README
 ```
 
-`receipts.py`, `database.py`, `signing.py` and `verify.py` are not in the repo yet. Until they are, the app uses the stand-ins in `standins/`.
+`signing.py` and `verify.py` are not in the repo yet. Until they are, the app uses the stand-ins in `standins/`. The app creates `receipts.db` (the database) and `standin-signing.key` the first time it runs; Git ignores both.
 
 The team: **Karlson** (overall design, form page, receipt template, joining the parts), **Isaac** (database, input checks, create and download), **Lawrence** (signing, receipt numbers, verify), **Adelaide** (PDF, QR code, verify page, final test, README).
 
@@ -136,7 +136,7 @@ The team: **Karlson** (overall design, form page, receipt template, joining the 
 
 ## The contract
 
-This is what lets four people build separately and still fit together. If it changes, update this section in the same pull request.
+This is what lets four people build separately and still fit together. If it changes, update this section in the same commit.
 
 ### Addresses
 
@@ -190,14 +190,14 @@ make_pdf(data)              # PDF as bytes; takes pesewas, shows 200.00
 | Receipt template and seal | Real |
 | `pdf.py` (PDF and QR code) | Real |
 | Verify page | Real |
-| `receipts.py`, `database.py` | **Stand-in**, waiting for Isaac |
+| `receipts.py`, `database.py` (input checks, saving, download) | Real |
 | `signing.py`, `verify.py` | **Stand-in**, waiting for Lawrence |
 
 Stand-ins live in `standins/` and follow the contract, so the app works from start to finish today. Python looks in the project folder first, so **a real file replaces its stand-in just by being added**. No other change is needed.
 
-Stand-ins are for building only:
-- Receipts are kept in memory and **disappear when the server restarts**.
-- The signing key is made fresh at every start, so it is never saved anywhere.
+What the signing stand-in does, so nobody mistakes it for the finished part:
+- Numbers are one more than the highest receipt number saved in the database.
+- The signing key is kept in `standin-signing.key` in the project folder, readable only by your user and ignored by Git, so receipts stay **Valid** after a restart. Delete that file and every receipt made before shows as **Invalid**. Lawrence's `signing.py` decides how the real key is kept.
 
 ---
 
@@ -207,12 +207,24 @@ Stand-ins are for building only:
 1. Make a receipt on the form page.
 2. Download the PDF and check it is one page and matches the preview.
 3. Scan the QR with a phone (see above). The page should say **Valid**.
-4. Once the real database is in: change the receipt's amount directly in the database and scan again. It must say **Invalid**.
+4. Change that receipt's amount directly in the database, then scan again. It must say **Invalid**:
+
+   ```bash
+   python -c "import sqlite3; c = sqlite3.connect('receipts.db'); c.execute(\"UPDATE receipts SET amount_pesewas = 200000 WHERE receipt_no = 'NALO-0001'\"); c.commit()"
+   ```
+
+   Set it back to `20000` and it says **Valid** again.
 
 **Sample PDFs** (a normal receipt, a very long name and reason with the largest amount, and an unknown category):
 
 ```bash
 python tools/render_samples.py /tmp/nalo-samples
+```
+
+**Test-only packages** (`httpx` for FastAPI's test client, `zxing-cpp` to read QR codes from images) are in a separate file, so the app itself stays small:
+
+```bash
+pip install -r requirements-dev.txt
 ```
 
 **Adelaide's mock server**, for working on the PDF and verify page with fixed data:
@@ -227,7 +239,7 @@ Then open http://localhost:8001/receipt.pdf and http://localhost:8001/check/NALO
 
 ## Putting it online
 
-Most hosting services can publish whatever is on the **`main`** branch automatically, so keep `main` working. Merge into it through pull requests.
+Most hosting services can publish whatever is on the **`main`** branch automatically, so keep `main` working: pull, run the app and make one receipt before every push.
 
 This app needs four things from a host:
 
@@ -252,11 +264,15 @@ A host that runs a long-lived server with a lasting disk fits better: for exampl
 
 ## Working on this repo
 
-- **Work on your own branch** and open a pull request into `main`. Do not upload straight to `main`: it is what everyone pulls, and what a host would publish.
-- **Pull before you start:** `git pull origin main`.
+The team pushes straight to `main`, so `main` is what everyone pulls and what a host would publish. Keep it working:
+
+- **Pull before you start, and again before you push:** `git pull origin main`. If Git reports a conflict, sort it out on your computer, never by uploading over someone's file on GitHub.
+- **Run the app and make one receipt before you push.** If it fails on your computer, it fails for everyone.
+- **Change only your own files.** If someone else's file needs fixing, tell them, or fix it in a commit of its own that says what changed and why.
+- **Never force-push** to `main`. It deletes other people's work.
 - **Never commit** the signing key, `.db` files, `.env` or `venv/`. `.gitignore` already blocks `*.pem`, `*.key`, `*.db`, `*.sqlite`, `*.sqlite3`, `.env` and `venv/`. If a key is ever pushed, deleting the file is not enough: tell the team, because a new key is needed.
-- **Added a package?** Put it in `requirements.txt` with its version.
-- **Changing the contract?** Agree it with the team, then update [The contract](#the-contract) above in the same pull request.
+- **Added a package?** Put it in `requirements.txt` with its version, or in `requirements-dev.txt` if only tests use it.
+- **Changing the contract?** Agree it with the team, then update [The contract](#the-contract) above in the same commit.
 
 ---
 
@@ -267,7 +283,8 @@ A host that runs a long-lived server with a lasting disk fits better: for exampl
 | `OSError: cannot load library 'libpango…'` or a similar WeasyPrint error | Install WeasyPrint's system libraries (step 1 of *Run it on your computer*) |
 | The QR opens `localhost` on the phone and fails | Start the app with `BASE_URL` set to the laptop's Wi-Fi address and `--host 0.0.0.0`, then make a **new** receipt |
 | The phone cannot reach the laptop at all | Check both are on the same Wi-Fi, and that the laptop's firewall allows port 8000 |
-| Old receipts say *Receipt not found* after a restart | Expected with the stand-ins, which keep receipts in memory. The real database fixes this |
+| Every old receipt says *Invalid* | The signing key changed (for example `standin-signing.key` was deleted). Receipts can only be checked with the key that signed them |
+| Every receipt says *Receipt not found* | The app is reading a different or new `receipts.db`. Start it from the project folder, and don't delete that file |
 | A real receipt says *Invalid* | Signing and verifying are not using identical data. Compare the six fields, the amount in pesewas and the date format on both sides |
 | `Address already in use` | Another server is on port 8000. Stop it, or use `--port 8001` |
 
