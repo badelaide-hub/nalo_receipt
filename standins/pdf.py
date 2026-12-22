@@ -36,10 +36,11 @@ def qr_data_uri(text: str) -> str:
 
 
 def make_pdf(data: dict) -> bytes:
-    html = _env.get_template("receipt.html").render(
+    fields = {
         **data,
-        amount=money(data["amount"]),
-        qr_code=qr_data_uri(f"{BASE_URL}/check/{data['receipt_no']}"),
-    )
+        "amount": money(data["amount"]),  # pesewas in, "200.00" out
+        "qr_code": qr_data_uri(f"{BASE_URL}/check/{data['receipt_no']}"),
+    }
+    html = _env.get_template("receipt.html").render(**fields)
     # base_url lets the template find static/css and static/fonts on disk.
     return HTML(string=html, base_url=str(BASE_DIR) + "/").write_pdf()
