@@ -47,6 +47,8 @@
   --blue-tint: #EAF1FF;
   --orange: #FF812C;         /* logo orange, read from Nalo's logo SVG: the dot and the seal only, never text on white */
   --orange-deep: #C2551A;    /* orange for thin lines that must show on white */
+  --stamp-ink: #BA4F17;      /* the PAID stamp: deep Nalo orange, 4.9:1 on white, 4.6:1 on the paid panel */
+  --paid-panel: #F2F6FE;     /* the pale panel behind the amount on the receipt */
 
   /* Colour field (behind things, never under text) */
   --field-blue: #3172F4;

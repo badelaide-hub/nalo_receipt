@@ -399,9 +399,10 @@ html { scrollbar-gutter: stable; }
 }
 
 /* Preview-only touches on the receipt */
-/* Placeholders: 4.8:1 for normal text, 3.3:1 for the big amount (large text needs 3:1) */
+/* Placeholders: 4.8:1 for normal text; the big amount and its words sit on the pale
+   paid panel, so theirs are darker: 3.4:1 (large text needs 3:1) and 4.95:1 */
 .receipt.is-preview .is-empty { color: var(--ink-faint); font-weight: 400; }
-.receipt.is-preview .amount .is-empty { color: #8A919C; font-weight: 800; }
+.receipt.is-preview .amount .is-empty { color: #7F8691; font-weight: 800; }
 .receipt.is-preview .category-chip:has(.is-empty) { outline: 1px dashed #C3C9D2; outline-offset: -1px; background: var(--white); }
 .receipt.is-preview .category-chip:has(.is-empty)::before { background: #C9CED6; }
 .preview-badge {
@@ -429,6 +430,17 @@ html { scrollbar-gutter: stable; }
 .qr-slot[hidden] { display: none; }
 .receipt-qr img[hidden] { display: none; }
 .receipt.is-signed .receipt-qr img { animation: qr-in 200ms var(--ease-out) both; }
+
+/* The PAID stamp: not there while it's a preview; pressed on (form.js adds
+   .is-paid) only when the signature is confirmed, in the same moment the seal
+   closes. It comes down a little large and settles, like a hand stamp. */
+.receipt.is-preview .receipt-stamp { visibility: hidden; }
+.receipt.is-preview.is-paid .receipt-stamp {
+  visibility: visible;
+  animation: stamp-press 220ms var(--ease-out) both;
+}
+@keyframes stamp-press { from { opacity: 0; transform: scale(1.28); } }
+.receipt.is-preview .amount-words .is-empty { color: #646B78; }
 @keyframes qr-in { from { opacity: 0; transform: scale(0.96); } }
 
 .preview-actions { display: none; }
@@ -524,12 +536,37 @@ html { scrollbar-gutter: stable; }
   .receipt.is-preview .receipt-kind h2 { font-size: 14px; }
   .receipt.is-preview .receipt-kind p { font-size: 13px; }
   .receipt.is-preview .preview-badge { font-size: 12px; }
-  .receipt.is-preview .receipt-amount { margin-top: 26px; }
   /* Long amounts get smaller instead of breaking: 12 characters ("9,999,999.99")
      fit at full size, and --amount-len (set by form.js) scales anything longer. */
   .receipt.is-preview .receipt-amount .amount {
     font-size: min(clamp(34px, 10.5vw, 44px), calc(126vw / max(var(--amount-len, 12), 12)));
     overflow-wrap: normal;
+  }
+  /* Better, where the browser has container units: size from the panel's own
+     width (cqi = 1% of it), so the amount never runs past the panel */
+  .receipt.is-preview .receipt-amount { container-type: inline-size; }
+  .receipt.is-preview .receipt-amount .amount {
+    font-size: min(clamp(34px, 10.5vw, 44px), calc(146cqi / max(var(--amount-len, 9), 9)));
+  }
+  /* Phone: the stamp sits top right in the panel, beside "Amount received",
+     and the amount runs full width under it */
+  .receipt.is-preview .receipt-amount {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "label stamp" "amount amount" "words words";
+    margin-top: 22px;
+    padding: 14px 16px 16px;
+    border-radius: 14px;
+  }
+  .receipt.is-preview .receipt-label { grid-area: label; align-self: center; }
+  .receipt.is-preview .receipt-amount .amount { grid-area: amount; margin-top: 2px; }
+  .receipt.is-preview .amount-words { grid-area: words; margin-top: 8px; font-size: 13px; }
+  .receipt.is-preview .receipt-stamp {
+    grid-area: stamp;
+    position: static;
+    width: 104px;
+    height: 68px;
+    margin: -4px -6px -10px 0;
   }
   .receipt.is-preview .receipt-details { margin-top: 20px; }
   .receipt.is-preview .receipt-details > div { gap: 12px; padding: 10px 0; }
@@ -578,6 +615,7 @@ html { scrollbar-gutter: stable; }
 
 @media (prefers-reduced-motion: reduce) {
   .is-sending .orbit { animation: none; }
+  .receipt.is-preview.is-paid .receipt-stamp { animation: none; }
 }
 
 /* Keep "NALO-0001" on one line in headings */

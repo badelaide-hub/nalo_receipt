@@ -185,7 +185,10 @@
                     </header>
                     <section class="receipt-amount">
                       <p class="receipt-label">Amount received</p>
-                      <p class="amount"><span class="currency">GHS</span><span data-out="amount" class="is-empty">0.00</span></p>
+                      <p class="amount" data-size="l"><span class="currency">GHS</span><span data-out="amount" class="is-empty">0.00</span></p>
+                      <p class="amount-words" data-out="words"><span class="is-empty">The amount in words</span></p>
+                      {#- Pressed on by form.js only once the signature is confirmed -#}
+                      <div class="receipt-stamp">{% include "partials/stamp.svg" %}</div>
                     </section>
                     <dl class="receipt-details">
                       <div class="is-name"><dt>Received from</dt><dd data-out="name" class="is-empty">Name of the person who paid</dd></div>

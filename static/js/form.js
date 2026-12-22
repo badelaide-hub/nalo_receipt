@@ -66,6 +66,42 @@
     return `${whole}.${String(pesewas % 100).padStart(2, "0")}`;
   }
 
+  // The amount in words, as receipt books write it: 120050 pesewas becomes
+  // "One thousand two hundred Ghana cedis and fifty pesewas". The PDF does the
+  // same in receipt.html (amount_in_words); keep the two in step.
+  // words:start
+  const ONES = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+    "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+  const TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+  function sayUnder1000(x) {
+    const h = Math.floor(x / 100), r = x % 100;
+    const two = r < 20 ? ONES[r] : TENS[Math.floor(r / 10)] + (r % 10 ? `-${ONES[r % 10]}` : "");
+    return [h ? `${ONES[h]} hundred` : "", h && r ? "and" : "", r ? two : ""].filter(Boolean).join(" ");
+  }
+  function sayNumber(n) {
+    const m = Math.floor(n / 1e6), t = Math.floor(n / 1000) % 1000, u = n % 1000;
+    const parts = [];
+    if (m) parts.push(`${sayUnder1000(m)} million`);
+    if (t) parts.push(`${sayUnder1000(t)} thousand`);
+    if (u && (m || t) && u < 100) parts.push(`and ${sayUnder1000(u)}`);
+    else if (u) parts.push(sayUnder1000(u));
+    return parts.join(" ");
+  }
+  function amountInWords(pesewas) {
+    const cedis = Math.floor(pesewas / 100), small = pesewas % 100;
+    let said = cedis ? `${sayNumber(cedis)} Ghana ${cedis === 1 ? "cedi" : "cedis"}` : "";
+    if (small) said += `${cedis ? " and " : ""}${sayNumber(small)} ${small === 1 ? "pesewa" : "pesewas"}`;
+    return said.charAt(0).toUpperCase() + said.slice(1);
+  }
+  // words:end
+
+  // "2026-12-22" becomes "22 DEC 2026" for the stamp, like a date stamper prints it
+  const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+  const stampDate = (iso) => {
+    const [y, m, d] = String(iso).split("-");
+    return d ? `${d} ${MONTHS[Number(m) - 1]} ${y}` : "";
+  };
+
   // ---------- Checks, shown once the person leaves a field ----------
 
   const otherChosen = () => categoryInputs.some((input) => input.checked && input.dataset.key === "other");
@@ -151,6 +187,8 @@
     const shown = amount.pesewas ? formatPesewas(amount.pesewas) : "";
     setText(out("amount"), shown, "0.00");
     out("amount").parentElement.style.setProperty("--amount-len", shown.length || 4);   // phone sheet sizing
+    out("amount").parentElement.dataset.size = shown.length > 12 ? "s" : shown.length > 10 ? "m" : "l";   // same steps as the PDF
+    setText(out("words"), amount.pesewas ? amountInWords(amount.pesewas) : "", "The amount in words");
     $("#preview-sum").textContent = `GHS ${shown || "0.00"}`;   // no line break inside an amount
 
     const category = selectedCategory();
@@ -319,7 +357,10 @@
     out("badge").hidden = true;
     out("number-top").textContent = no;
     out("number").textContent = no;
-    if (verified && verified.date) out("date").textContent = verified.date;
+    if (verified && verified.date) {
+      out("date").textContent = verified.date;
+      out("stamp-date").textContent = stampDate(verified.date);
+    }
     const slot = out("qr-slot");
     const qr = document.createElement("img");
     qr.dataset.out = "qr";
@@ -384,6 +425,8 @@
     out("number-top").textContent = "";
     out("number").innerHTML = '<span class="is-empty">Given when signed</span>';
     out("date").textContent = todayISO();
+    out("stamp-date").textContent = stampDate(todayISO());
+    receipt.classList.remove("is-paid");
     out("qr-slot").hidden = false;
     if (out("qr")) out("qr").remove();
     $("#preview-actions").hidden = true;
@@ -485,7 +528,8 @@
 
     const no = created.receipt_no;
     if (verified && verified.valid === true) {
-      await run.finish("signed", () => showSigned(created, verified));
+      // The PAID stamp goes on only now, in the same moment the seal closes
+      await run.finish("signed", () => { showSigned(created, verified); receipt.classList.add("is-paid"); });
       setProof(no, "valid", "Signature checked: this receipt is genuine.");
     } else if (verified && verified.valid === false) {
       await run.finish("broken", () => showSigned(created, verified));
@@ -565,6 +609,7 @@
 
   new ResizeObserver(fitPaper).observe(paper);
   out("date").textContent = todayISO();
+  out("stamp-date").textContent = stampDate(todayISO());
   updatePreview();
   fitPaper();
 })();

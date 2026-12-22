@@ -47,6 +47,8 @@ Example: **Ama Mensah** pays **GHS 200.00** for **Training**.
 
 On the form page, the receipt's seal only closes after the server has confirmed the signature. An orange dot travels once around the receipt while it is being signed (under 1.2 seconds), and the download button appears as soon as the receipt exists. With *reduce motion* turned on in the phone or computer settings, the finished seal appears straight away.
 
+The receipt shows the amount in a pale panel, written in words underneath ("Two hundred Ghana cedis"), with a worn **PAID** date stamp beside it. On the form page the stamp is pressed on only when the signature is confirmed, at the same moment the seal closes.
+
 ---
 
 ## Run it on your computer
@@ -119,7 +121,8 @@ nalo_receipt/
 │   ├── form.html            The form page with the live receipt                           Karlson
 │   ├── receipt.html         The A4 receipt template used for the PDF                      Karlson
 │   ├── verify.html          The page the QR code opens                                    Adelaide
-│   └── partials/seal.svg    The seal, made by tools/make_seal.py
+│   ├── partials/seal.svg    The seal, made by tools/make_seal.py
+│   └── partials/stamp.svg   The PAID date stamp, made by tools/make_stamp.py
 ├── static/
 │   ├── css/base.css         Colours, fonts, spacing, buttons: shared by every page and the PDF
 │   ├── css/form.css, receipt.css, seal.css
@@ -130,6 +133,7 @@ nalo_receipt/
 ├── standins/                Temporary copies of parts not pushed yet (see below)
 └── tools/
     ├── make_seal.py         Draws the seal's curved text as shapes, so it looks the same everywhere
+    ├── make_stamp.py        Draws the worn PAID date stamp the same way (fixed seed, so every receipt matches)
     └── render_samples.py    Makes sample PDFs (normal, very long text, unknown category)
 ```
 

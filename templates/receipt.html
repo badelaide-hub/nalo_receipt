@@ -9,6 +9,40 @@
   "Airtime": "airtime", "Voice SMS": "voice-sms", "Payments": "payments",
   "Reseller": "reseller"
 } -%}
+{#- The amount in words, as receipt books write it: "1,200.50" becomes
+    "One thousand two hundred Ghana cedis and fifty pesewas". form.js has the same
+    rules in amountInWords() for the live preview; keep the two in step. -#}
+{%- macro say_under_1000(x) -%}
+  {%- set ones = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+                  "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen",
+                  "eighteen", "nineteen"] -%}
+  {%- set tens = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"] -%}
+  {%- set h = x // 100 -%}
+  {%- set r = x % 100 -%}
+  {%- set two = ones[r] if r < 20 else tens[r // 10] ~ ("-" ~ ones[r % 10] if r % 10 else "") -%}
+  {{- (ones[h] ~ " hundred") if h else "" -}}
+  {{- " and " if h and r else "" -}}
+  {{- two if r else "" -}}
+{%- endmacro -%}
+{%- macro say_number(n) -%}
+  {%- set parts = [] -%}
+  {%- set m = n // 1000000 -%}
+  {%- set t = (n // 1000) % 1000 -%}
+  {%- set u = n % 1000 -%}
+  {%- if m %}{% if parts.append(say_under_1000(m) ~ " million") %}{% endif %}{% endif -%}
+  {%- if t %}{% if parts.append(say_under_1000(t) ~ " thousand") %}{% endif %}{% endif -%}
+  {%- if u and (m or t) and u < 100 %}{% if parts.append("and " ~ say_under_1000(u)) %}{% endif -%}
+  {%- elif u %}{% if parts.append(say_under_1000(u)) %}{% endif %}{% endif -%}
+  {{- parts | join(" ") -}}
+{%- endmacro -%}
+{%- macro amount_in_words(text) -%}
+  {%- set bits = (text | replace(",", "")).split(".") -%}
+  {%- set cedis = bits[0] | int -%}
+  {%- set pesewas = (bits[1] if bits | length > 1 else "0") | int -%}
+  {%- set said = (say_number(cedis) ~ (" Ghana cedi" if cedis == 1 else " Ghana cedis")) if cedis else "" -%}
+  {%- set said = said ~ ((" and " if cedis else "") ~ say_number(pesewas) ~ (" pesewa" if pesewas == 1 else " pesewas") if pesewas else "") -%}
+  {{- said[:1] | upper }}{{ said[1:] -}}
+{%- endmacro -%}
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -33,7 +67,9 @@
 
       <section class="receipt-amount">
         <p class="receipt-label">Amount received</p>
-        <p class="amount"><span class="currency">GHS</span>{{ amount }}</p>
+        <p class="amount" data-size="{{ 's' if amount | length > 12 else 'm' if amount | length > 10 else 'l' }}"><span class="currency">GHS</span>{{ amount }}</p>
+        <p class="amount-words">{{ amount_in_words(amount) }}</p>
+        <div class="receipt-stamp">{% include "partials/stamp.svg" %}</div>
       </section>
 
       <dl class="receipt-details">
