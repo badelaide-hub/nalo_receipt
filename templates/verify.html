@@ -78,6 +78,7 @@
     .row:last-child { border-bottom: 0; }
     .label { color: var(--ink-soft); font-size: var(--text-sm); flex: none; }
     .value { min-width: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+    .value.is-waiting { color: var(--ink-faint); font-weight: 400; }
     .retry { margin-top: 14px; }
     .retry[hidden] { display: none; }
     .help { margin-top: 18px; color: var(--ink-faint); font-size: var(--text-xs); text-align: center; }
@@ -105,10 +106,16 @@
         <button class="btn btn-dark retry" id="retry" type="button" hidden>Try again</button>
       </section>
 
-      <section class="card" id="details" aria-label="Receipt details" hidden></section>
+      {#- The six rows are there from the start, so the page keeps its size when the answer arrives. -#}
+      <section class="card" id="details" aria-label="Receipt details" aria-busy="true">
+        {%- for label, key in [("Receipt number", "receipt_no"), ("Amount received", "amount"), ("Received from", "name"),
+                               ("For", "reason"), ("Category", "category"), ("Date", "date")] %}
+        <div class="row"><span class="label">{{ label }}</span><span class="value is-waiting{{ ' tnum' if key == 'amount' }}" data-key="{{ key }}">…</span></div>
+        {%- endfor %}
+      </section>
       <noscript><p class="help">This check needs JavaScript. Turn it on, or call NALO on (+233) 302-311-489.</p></noscript>
     </article>
-    <p class="help">Compare these details with the paper. A real NALO receipt shows the same number, name, amount and date.</p>
+    <p class="help" id="help">Compare these details with the paper. A real NALO receipt shows the same number, name, amount and date.</p>
   </main>
 
   <script>
@@ -140,8 +147,12 @@
         const response = await fetch(`/verify/${encodeURIComponent(no)}`, { headers: { Accept: "application/json" } });
         if (response.status === 404) {
           run.stop();
+          run.clear();
+          details.hidden = true;
           document.getElementById("seal-text").textContent = "Not found";
           show("not_found", "Receipt not found", "No record exists for ", number(), ".");
+          document.getElementById("help").textContent =
+            "Check that the number on the paper matches this one. If it does, contact NALO on (+233) 302-311-489 before accepting it.";
           return;
         }
         if (!response.ok) throw new Error(`Server answered ${response.status}`);
@@ -154,24 +165,19 @@
           show("invalid", "Invalid", "Compare the details below with the printed receipt. Do not accept it.");
         }
         // Same labels as the printed receipt, so the two are easy to compare.
-        for (const [label, key] of [["Receipt number", "receipt_no"], ["Amount received", "amount"], ["Received from", "name"],
-                                    ["For", "reason"], ["Category", "category"], ["Date", "date"]]) {
-          const row = document.createElement("div");
-          row.className = "row";
-          const name = document.createElement("span");
-          name.className = "label";
-          name.textContent = label;
-          const value = document.createElement("span");
-          value.className = key === "amount" ? "value tnum" : "value";
+        for (const value of details.querySelectorAll("[data-key]")) {
+          const key = value.dataset.key;
           value.textContent = key === "amount" ? `GHS ${data[key]}` : (data[key] ?? "–");
-          row.append(name, value);
-          details.append(row);
+          value.classList.remove("is-waiting");
         }
-        details.hidden = false;
+        details.removeAttribute("aria-busy");
       } catch (error) {
         run.stop();
+        run.clear();
+        details.hidden = true;
         document.getElementById("seal-text").textContent = "Not checked";
         show("not_found", "Could not check", "The server could not be reached. Check your connection and try again.");
+        document.getElementById("help").textContent = "Nothing is wrong with the receipt yet: it just could not be checked.";
         retry.hidden = false;
       }
     });
