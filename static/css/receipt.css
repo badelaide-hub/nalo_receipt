@@ -63,7 +63,8 @@
 .receipt-kind {
   text-align: right;
 }
-.receipt-kind h1 {
+.receipt-kind h1,
+.receipt-kind h2 {
   font-size: 15px;
   font-weight: 600;
   line-height: 1.3;
