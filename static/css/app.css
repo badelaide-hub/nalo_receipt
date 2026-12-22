@@ -1,0 +1,219 @@
+/* The app shell shared by the form page and the History page:
+   colour field, top bar with the page links, the signature line, Share.
+   base.css holds the colours and the basic pieces; this file is for the two
+   app pages only (Adelaide's verify page has its own shell). */
+
+/* Keep the scrollbar's space even when the page is short (after signing), so the
+   panel doesn't jump sideways when the scrollbar comes and goes. */
+html { scrollbar-gutter: stable; }
+
+/* The page colour under the field is Nalo blue, not white, so the bounce at the
+   top or bottom of a scroll (iPhone, Mac) shows blue instead of a white gap */
+.app-page {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--field-blue);
+  overflow-x: hidden;
+}
+
+/* The colour field fills the whole window and stays put while the page scrolls
+   over it, at every size: however long the page (History, the form on a phone),
+   the colour never runs out into a white band. Only the white panel scrolls.
+   Fixed and painted once, so scrolling doesn't repaint it on a cheap phone. */
+.page-field {
+  position: fixed;
+  inset: 0;
+}
+
+/* The white work area. form.css makes it two columns for the form and receipt;
+   history.css for the list and the chosen receipt. */
+.panel {
+  background: var(--white);
+  border-radius: var(--r-panel);
+  box-shadow: var(--shadow-panel);
+}
+
+/* Top bar: everything sits on a white pill, never on the colour itself */
+.topbar {
+  position: relative;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 16px clamp(12px, 3vw, 32px) 14px;
+}
+.brand-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  height: 48px;
+  padding: 0 20px 0 18px;
+  border-radius: var(--r-pill);
+  background: var(--white);
+}
+.brand-logo {
+  width: 92px;
+  height: 26px;
+  background: url("../img/nalo-logo.svg") left center / contain no-repeat;
+}
+.brand-divider { width: 1px; height: 20px; background: var(--line); }
+.brand-name { font-size: var(--text-md); font-weight: 600; }
+
+.workspace {
+  position: relative;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 clamp(12px, 3vw, 32px) 56px;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* Page links: New receipt and History, on their own white pill */
+.app-nav {
+  display: flex;
+  gap: 2px;
+  height: 48px;
+  padding: 4px;
+  border-radius: var(--r-pill);
+  background: var(--white);
+}
+.app-nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px 0 13px;
+  border-radius: var(--r-pill);
+  color: var(--ink-soft);
+  font-size: var(--text-md);
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color var(--fast) var(--ease-out), color var(--fast) var(--ease-out);
+}
+.app-nav-link:hover { color: var(--ink); background: var(--page); }
+.app-nav-link[aria-current="page"] { color: var(--blue-hover); background: var(--blue-tint); }
+.app-nav-link svg { width: 18px; height: 18px; }
+
+/* Phone: only the page you are not on, so the bar fits a 360px screen */
+@media (max-width: 599px) {
+  .brand-pill { gap: 11px; padding: 0 16px 0 15px; }
+  .brand-logo { width: 80px; }
+  .app-nav-link[aria-current="page"] { display: none; }
+}
+@media (max-width: 599px) {
+  /* "New receipt" says "New" on a phone; screen readers still hear "New receipt" */
+  .app-nav-more {
+    position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden;
+    clip: rect(0 0 0 0); white-space: nowrap;
+  }
+}
+
+/* Computers: the white panel reaches down the screen like an app window. On very
+   tall screens it stops growing (940px) and the colour shows below it. */
+@media (min-width: 900px) {
+  .workspace { padding-bottom: 32px; }
+  .panel {
+    min-height: min(calc(100vh - 110px), 940px);
+    min-height: min(calc(100dvh - 110px), 940px);
+  }
+}
+
+/* Line icons used by the shell, Share and History */
+.app-nav svg, .share-option svg, .btn-share svg, .history-page svg.line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The signature line under a receipt: checking, valid, invalid, unknown */
+.result-proof {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 22px;
+  padding: 12px 14px;
+  border-radius: var(--r-input);
+  background: #F3F4F6;
+  color: var(--ink-soft);
+  font-size: var(--text-sm);
+}
+.result-proof::before {
+  content: "";
+  flex: none;
+  width: 18px;
+  height: 18px;
+  background: currentColor;
+  -webkit-mask: var(--proof-icon) center / contain no-repeat;
+  mask: var(--proof-icon) center / contain no-repeat;
+}
+.result-proof[data-state="checking"] { --proof-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='M12 7.5V12l3 2'/%3E%3C/svg%3E"); }
+.result-proof[data-state="valid"] {
+  --proof-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3 19.5 6v5.6c0 4.4-3.1 7.9-7.5 9.4-4.4-1.5-7.5-5-7.5-9.4V6z'/%3E%3Cpath d='m8.8 12 2.2 2.2 4.2-4.4'/%3E%3C/svg%3E");
+  background: var(--valid-tint);
+  color: #14532D;
+}
+.result-proof[data-state="invalid"], .result-proof[data-state="unknown"] {
+  --proof-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7.5v5.5M12 16.5v.5'/%3E%3C/svg%3E");
+  background: var(--invalid-tint);
+  color: #7F1D1D;
+}
+.result-proof[data-state="unknown"] { background: #FEF3C7; color: #78350F; }
+
+/* ---------- Share ---------- */
+
+/* When the browser can't hand over the PDF file itself (Chrome on Linux,
+   Firefox on a computer, or any phone on plain http), Share opens this row. */
+.share-options {
+  margin-top: 12px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--page);
+}
+.share-options[hidden] { display: none; }
+.share-options:not([hidden]) { animation: share-in 180ms var(--ease-out); }
+@keyframes share-in { from { opacity: 0; transform: translateY(-4px); } }
+.share-note { margin-bottom: 10px; font-size: var(--text-xs); color: var(--ink-soft); text-wrap: pretty; }
+.share-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.share-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 68px;
+  padding: 10px 6px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--white);
+  color: var(--ink);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color var(--fast) var(--ease-out), transform var(--fast) var(--ease-out);
+}
+.share-option:hover { border-color: #B8BFC9; color: var(--ink); }
+.share-option:active { transform: scale(0.97); }
+.share-option svg { width: 22px; height: 22px; color: var(--blue); }
+/* "Copy link" and "Copied" share one cell, so the button never changes size */
+.share-swap { display: grid; }
+.share-swap > * { grid-area: 1 / 1; }
+.share-option [data-copied] { visibility: hidden; }
+.share-option.is-copied [data-copied] { visibility: visible; }
+.share-option.is-copied [data-copy] { visibility: hidden; }
+.share-option.is-copied svg { color: var(--valid); }
+
+/* ---------- Phones and tablets ---------- */
+
+/* iPhones zoom the whole page into any field under 16px. Touch screens get
+   16px text in fields; computers keep Nalo's 15px. */
+@media (pointer: coarse) {
+  .input input, .input textarea { font-size: 16px; }
+}

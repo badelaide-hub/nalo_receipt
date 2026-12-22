@@ -16,8 +16,8 @@ from pathlib import Path
 
 import qrcode
 import qrcode.image.svg
-from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse, Response
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from jinja2 import ChoiceLoader, FileSystemLoader
@@ -41,6 +41,7 @@ for path in (str(STANDINS_DIR), str(BASE_DIR)):
 import database  # noqa: E402  Isaac: the SQLite file receipts.db
 import receipts  # noqa: E402  Isaac: POST /receipts, GET /receipts/{no}/pdf
 import verify  # noqa: E402  Lawrence: GET /verify/{no}
+import history  # noqa: E402  Karlson: GET /receipts?q=&page=, the History page
 
 database.init_db()  # creates the receipts table the first time the app runs
 
@@ -66,14 +67,61 @@ templates.env.loader = ChoiceLoader([
     FileSystemLoader(BASE_DIR / "templates"),
     FileSystemLoader(STANDINS_DIR / "templates"),
 ])
+# Every page can build full links (for Share) from the same address as the QR code
+templates.env.globals["base_url"] = BASE_URL
+templates.env.filters["mark"] = history.mark
+templates.env.globals["category_look"] = history.category_look
+
+
+def asset(path: str) -> str:
+    """/static/<path>?v=<when the file last changed>.
+
+    A changed file gets a new address, so a phone or browser that kept an old
+    copy of form.js or form.css fetches the new one instead of mixing old and new.
+    """
+    try:
+        version = int((BASE_DIR / "static" / path).stat().st_mtime)
+    except OSError:
+        version = 0
+    return f"/static/{path}?v={version}"
+
+
+templates.env.globals["asset"] = asset
 
 app.include_router(receipts.router)
 app.include_router(verify.router)
+app.include_router(history.router)
 
 
 @app.get("/", response_class=HTMLResponse)
 def form_page(request: Request):
     return templates.TemplateResponse(request, "form.html")
+
+
+@app.get("/history", response_class=HTMLResponse)
+def history_page(request: Request, q: str = "", page: str = "1", partial: str = "",
+                 open_no: str = Query("", alias="open")):
+    """Old receipts, 10 a page, newest first, with one search box.
+
+    ?partial=1 sends only the list, which history.js swaps in while someone
+    types. ?open=NALO-0012 opens that receipt's sheet when the page loads.
+    """
+    result = history.list_receipts(q, history.parse_page(page))
+    context = {"result": result, "groups": history.group_by_day(result["items"]),
+               "pages": history.page_numbers(result["page"], result["pages"])}
+    if partial:
+        return templates.TemplateResponse(request, "partials/history_list.html", context)
+    opened = None
+    if re.fullmatch(r"NALO-\d{4,}", open_no):
+        found = database.get_receipt(open_no)
+        if found:
+            opened = history.as_item(found)
+    return templates.TemplateResponse(request, "history.html", {**context, "opened": opened})
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    return FileResponse(BASE_DIR / "static" / "img" / "icon-32.png", media_type="image/png")
 
 
 @app.get("/check/{receipt_no}", response_class=HTMLResponse)

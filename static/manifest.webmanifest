@@ -1,0 +1,19 @@
+{
+  "name": "NALO Receipts",
+  "short_name": "Receipts",
+  "description": "Signed receipts from NALO Solutions, with a QR code anyone can scan to check them.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F9FAFC",
+  "theme_color": "#3172F4",
+  "icons": [
+    { "src": "/static/img/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/static/img/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/static/img/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "New receipt", "url": "/" },
+    { "name": "History", "url": "/history" }
+  ]
+}
