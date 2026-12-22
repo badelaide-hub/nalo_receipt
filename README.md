@@ -4,9 +4,17 @@ Make a signed PDF receipt in a few seconds, and let anyone check it is genuine b
 
 Someone at NALO enters who paid, how much, the category and the reason. The app numbers the receipt, signs it with a digital signature, saves it and gives back a PDF. The PDF carries a QR code. Scanning it opens a page that checks the signature again and says **Valid**, **Invalid** or **Receipt not found**. If any saved detail is changed afterwards, even by one pesewa, the check fails.
 
+<!-- Form page screenshot hidden for now. To show it again, delete the two-column
+table below and the comment markers around this full table.
+
 | Create a receipt | The PDF | Scan to verify |
 |---|---|---|
 | ![The form page after signing: Receipt NALO-0003 is ready, with Download PDF and the signed live receipt](docs/screenshots/form-desktop.jpg) | ![The A4 PDF receipt for Ama Mensah, GHS 200.00, Training, with the seal and QR code](docs/screenshots/receipt-pdf.png) | ![The verify page on a phone showing Valid with the receipt details](docs/screenshots/verify-phone.jpg) |
+-->
+
+| The PDF | Scan to verify |
+|---|---|
+| ![The A4 PDF receipt for Ama Mensah, GHS 200.00, Training, with the seal and QR code](docs/screenshots/receipt-pdf.png) | ![The verify page on a phone showing Valid with the receipt details](docs/screenshots/verify-phone.jpg) |
 
 ---
 
