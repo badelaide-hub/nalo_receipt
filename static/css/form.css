@@ -233,6 +233,7 @@
   color: #7F1D1D;
 }
 .banner[hidden] { display: none; }
+.banner > div { min-width: 0; overflow-wrap: anywhere; }
 .banner-icon { width: 20px; height: 20px; flex: none; margin-top: 1px; color: var(--invalid); }
 .banner-title { font-weight: 600; font-size: var(--text-md); }
 .banner-text { margin-top: 2px; font-size: var(--text-sm); }
@@ -368,8 +369,9 @@
 }
 
 /* Preview-only touches on the receipt */
-.receipt.is-preview .is-empty { color: #A3AAB5; font-weight: 400; }
-.receipt.is-preview .amount .is-empty { color: #C9CED6; font-weight: 800; }
+/* Placeholders: 4.8:1 for normal text, 3.3:1 for the big amount (large text needs 3:1) */
+.receipt.is-preview .is-empty { color: var(--ink-faint); font-weight: 400; }
+.receipt.is-preview .amount .is-empty { color: #8A919C; font-weight: 800; }
 .receipt.is-preview .category-chip:has(.is-empty) { background: #F3F4F6; }
 .receipt.is-preview .category-chip:has(.is-empty)::before { background: #C9CED6; }
 .preview-badge {
@@ -404,6 +406,7 @@
 
 /* ---------- Tablet and phone: form first, receipt peeking from the bottom ---------- */
 @media (max-width: 899px) {
+  html { scroll-padding-bottom: 112px; }   /* keep focused fields above the receipt sheet */
   .panel { display: block; overflow: visible; }
   .compose { padding-bottom: 32px; }
   .workspace { padding-bottom: 120px; }

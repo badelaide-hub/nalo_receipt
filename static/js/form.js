@@ -3,6 +3,7 @@
 
 (function () {
   "use strict";
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // Same limits as the server checks (Isaac's receipts.py). Keep them in step.
   const MAX_NAME = 100;
@@ -160,6 +161,9 @@
     banner.querySelector("use").setAttribute("href", kind === "offline" ? "#i-offline" : "#i-alert");
     $("#banner-title").textContent = title;
     $("#banner-text").textContent = text;
+    // It sits under the button, so bring it into view if it landed below the fold.
+    // (On phones the receipt sheet covers the bottom; scroll-padding keeps it clear.)
+    banner.scrollIntoView({ block: "nearest", behavior: reduceMotion ? "auto" : "smooth" });
   }
 
   function hideBanner() {
@@ -228,11 +232,15 @@
     out("number-top").textContent = no;
     out("number").textContent = no;
     if (verified && verified.date) out("date").textContent = verified.date;
-    out("qr-slot").hidden = true;
-    const qr = out("qr");
+    const slot = out("qr-slot");
+    const qr = document.createElement("img");
+    qr.dataset.out = "qr";
     qr.src = `/qr/${encodeURIComponent(no)}.svg`;
     qr.alt = `QR code to verify receipt ${no}`;
-    qr.hidden = false;
+    qr.width = 132;
+    qr.height = 132;
+    slot.hidden = true;
+    slot.after(qr);
   }
 
   function showResult(created, amountText) {
@@ -272,8 +280,7 @@
     out("number").innerHTML = '<span class="is-empty">Given when signed</span>';
     out("date").textContent = todayISO();
     out("qr-slot").hidden = false;
-    out("qr").hidden = true;
-    out("qr").removeAttribute("src");
+    if (out("qr")) out("qr").remove();
     $("#preview-actions").hidden = true;
     result.hidden = true;
     composeForm.hidden = false;
@@ -299,7 +306,7 @@
   function networkProblem(error) {
     if (error && error.name === "AbortError") {
       showBanner("The server took too long to answer",
-        "The receipt may or may not have been created. Check the latest receipt number before trying again, so you don't make it twice.", "offline");
+        "The receipt may or may not have been created. Check the latest receipt number before trying again, so you don’t make it twice.", "offline");
     } else {
       showBanner("No connection",
         "The receipt was not sent. Check your internet connection, then press Generate receipt again. Your details are still here.", "offline");
@@ -378,7 +385,7 @@
       setProof("valid", "Signature checked: this receipt is genuine.");
     } else if (verified && verified.valid === false) {
       await run.finish("broken", () => showSigned(created, verified));
-      setProof("invalid", "Saved, but the signature did not check out. Don't hand this receipt out; tell the team.");
+      setProof("invalid", "Saved, but the signature did not check out. Don’t hand this receipt out; tell the team.");
     } else {
       run.stop();
       showSigned(created, null);
@@ -412,6 +419,15 @@
     touched.add("category");
     checkField("category");
   }));
+
+  // Warn before leaving with details typed but not yet sent, or while sending.
+  window.addEventListener("beforeunload", (event) => {
+    const typed = Object.values(inputs).some((input) => input.value.trim());
+    if (sending || (!composeForm.hidden && typed)) {
+      event.preventDefault();
+      event.returnValue = "";
+    }
+  });
 
   form.addEventListener("submit", submit);
   $("#create-another").addEventListener("click", resetAll);

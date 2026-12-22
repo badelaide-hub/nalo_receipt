@@ -57,22 +57,14 @@
           <p class="intro">Fill in the payment. The receipt fills in as you type, then NALO signs it when you generate it.</p>
 
           <form id="receipt-form" novalidate>
-            <div class="banner" id="banner" role="alert" hidden>
-              <svg class="banner-icon" aria-hidden="true"><use href="#i-alert"/></svg>
-              <div>
-                <p class="banner-title" id="banner-title"></p>
-                <p class="banner-text" id="banner-text"></p>
-              </div>
-            </div>
-
             <div class="field" data-field="name">
               <label for="name">Received from</label>
               <div class="input">
                 <svg aria-hidden="true"><use href="#i-user"/></svg>
                 <input id="name" name="name" type="text" autocomplete="name" spellcheck="false"
-                       placeholder="Full name of the person who paid" aria-describedby="name-error">
+                       placeholder="Full name, like Ama Mensah" aria-describedby="name-error">
               </div>
-              <p class="field-error" id="name-error"></p>
+              <p class="field-error" id="name-error" aria-live="polite"></p>
             </div>
 
             <div class="field" data-field="amount">
@@ -83,7 +75,7 @@
                        placeholder="0.00" aria-describedby="amount-hint amount-error">
               </div>
               <p class="field-hint" id="amount-hint">In Ghana cedis. Commas are fine, like 1,200.50</p>
-              <p class="field-error" id="amount-error"></p>
+              <p class="field-error" id="amount-error" aria-live="polite"></p>
             </div>
 
             <fieldset class="field" data-field="category" aria-describedby="category-error">
@@ -102,19 +94,19 @@
                 </label>
                 {%- endfor %}
               </div>
-              <p class="field-error" id="category-error"></p>
+              <p class="field-error" id="category-error" aria-live="polite"></p>
             </fieldset>
 
             <div class="field" data-field="reason">
-              <label for="reason">What it's for</label>
+              <label for="reason">What it’s for</label>
               <div class="input input-reason">
                 <svg aria-hidden="true"><use href="#i-text"/></svg>
-                <textarea id="reason" name="reason" rows="3"
+                <textarea id="reason" name="reason" rows="3" autocomplete="off"
                           placeholder="For example: Bulk SMS onboarding session"
                           aria-describedby="reason-count reason-error"></textarea>
               </div>
               <div class="field-meta">
-                <p class="field-error" id="reason-error"></p>
+                <p class="field-error" id="reason-error" aria-live="polite"></p>
                 <p class="counter tnum" id="reason-count" aria-live="polite"><span id="reason-used">0</span> / 200</p>
               </div>
             </div>
@@ -123,6 +115,14 @@
               <span class="orbit" aria-hidden="true"></span>
               <span class="btn-label" id="generate-label">Generate receipt</span>
             </button>
+
+            <div class="banner" id="banner" role="alert" hidden>
+              <svg class="banner-icon" aria-hidden="true"><use href="#i-alert"/></svg>
+              <div>
+                <p class="banner-title" id="banner-title"></p>
+                <p class="banner-text" id="banner-text"></p>
+              </div>
+            </div>
           </form>
         </div>
 
@@ -196,7 +196,6 @@
                       </p>
                       <figure class="receipt-qr">
                         <div class="qr-slot" data-out="qr-slot"><span>QR code appears once signed</span></div>
-                        <img data-out="qr" alt="" hidden>
                         <figcaption>Scan to verify</figcaption>
                       </figure>
                     </section>
