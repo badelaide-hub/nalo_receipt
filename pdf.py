@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import os
 from io import BytesIO
 from pathlib import Path
 from typing import Any
@@ -30,17 +31,26 @@ def make_qr_data_uri(verify_url: str) -> str:
     return f"data:image/png;base64,{encoded}"
 
 
-def make_pdf(data: dict[str, Any], base_url: str = "http://127.0.0.1:8000") -> bytes:
+def format_amount(pesewas: int) -> str:
+    # The contract saves pesewas (20000); people see cedis with two decimals (200.00).
+    return f"{pesewas // 100:,}.{pesewas % 100:02d}"
+
+
+def make_pdf(data: dict[str, Any], base_url: str | None = None) -> bytes:
+    # Same BASE_URL setting as main.py, so the QR works from a phone when it is set.
+    base_url = base_url or os.environ.get("BASE_URL", "http://127.0.0.1:8000")
     receipt_no = str(data["receipt_no"])
     verify_url = f"{base_url.rstrip('/')}/check/{receipt_no}"
 
     context = {
         **data,
         "receipt_no": receipt_no,
+        "amount": format_amount(data["amount"]),
         "verify_url": verify_url,
-        "qr_data_uri": make_qr_data_uri(verify_url),
+        "qr_code": make_qr_data_uri(verify_url),
     }
 
     template = _env.get_template("receipt.html")
     html_str = template.render(**context)
-    return HTML(string=html_str, base_url=str(TEMPLATES_DIR)).write_pdf()
+    # receipt.html links "static/css/..." from the project folder, not from templates/.
+    return HTML(string=html_str, base_url=str(BASE_DIR)).write_pdf()
