@@ -1,0 +1,17 @@
+{#- Shown by share.js only when the browser can't send the PDF file itself.
+    `id` makes each copy unique on the page. -#}
+<div class="share-options" id="{{ id }}" data-share-options hidden>
+  <p class="share-note">This browser can't send the PDF file itself, so send a link to it.</p>
+  <div class="share-row">
+    <a class="share-option" data-share="whatsapp" href="#" target="_blank" rel="noopener">
+      <svg aria-hidden="true"><use href="#i-chat"/></svg>WhatsApp
+    </a>
+    <a class="share-option" data-share="email" href="#">
+      <svg aria-hidden="true"><use href="#i-email"/></svg>Email
+    </a>
+    <button class="share-option" data-share="copy" type="button">
+      <svg aria-hidden="true"><use href="#i-copy"/></svg>
+      <span class="share-swap"><span data-copy>Copy link</span><span data-copied aria-hidden="true">Copied</span></span>
+    </button>
+  </div>
+</div>
