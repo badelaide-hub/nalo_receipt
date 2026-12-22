@@ -1,4 +1,6 @@
+import re
 import sqlite3
+import threading
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
@@ -8,9 +10,17 @@ from pydantic import BaseModel
 
 import database
 from pdf import make_pdf                                  # Adelaide
-from security import generate_receipt_no, sign_receipt    # Lawrence
+from signing import next_receipt_no, sign_receipt         # Lawrence (contract: signing.py)
 
 router = APIRouter()
+
+# Same limits as the form page, so both sides agree.
+MAX_LENGTH = {"name": 100, "category": 50, "reason": 200}
+MAX_PESEWAS = 99_999_999_999                             # GHS 999,999,999.99
+# Plain digits only. Decimal() alone also accepts "1e3" (= 1000), "NaN" and "Infinity".
+AMOUNT_PATTERN = re.compile(r"-?[0-9]+(\.[0-9]+)?")
+# One receipt at a time from number to save, so two clicks can't get the same number.
+_lock = threading.Lock()
 
 
 class ReceiptIn(BaseModel):
@@ -28,17 +38,24 @@ def validate(body: ReceiptIn) -> tuple[dict, int]:
         value = (getattr(body, field) or "").strip()
         if not value:
             errors.append(f"{field} cannot be empty")
+        elif len(value) > MAX_LENGTH[field]:
+            errors.append(f"{field} can be at most {MAX_LENGTH[field]} characters")
         clean[field] = value
 
     pesewas = None
     try:
-        amount = Decimal(str(body.amount).strip())
+        text = str(body.amount).strip()
+        if not AMOUNT_PATTERN.fullmatch(text):
+            raise InvalidOperation
+        amount = Decimal(text)
         if not amount.is_finite():
             raise InvalidOperation
         if amount <= 0:
             errors.append("amount must be greater than zero")
         elif amount.as_tuple().exponent < -2 and amount != amount.quantize(Decimal("0.01")):
             errors.append("amount can have at most two decimal places")
+        elif amount * 100 > MAX_PESEWAS:
+            errors.append("amount can be at most 999,999,999.99")
         else:
             pesewas = int(amount * 100)
     except InvalidOperation:
@@ -52,15 +69,17 @@ def validate(body: ReceiptIn) -> tuple[dict, int]:
 @router.post("/receipts", status_code=201)
 def create_receipt(body: ReceiptIn):
     clean, pesewas = validate(body)                      # check input
-    data = {**clean, "amount_pesewas": pesewas,
+    data = {**clean, "amount": pesewas,                  # contract name: amount, in pesewas
             "date": date.today().isoformat()}            # set the date
-    data["receipt_no"] = generate_receipt_no()           # get number
-    data["signature"] = sign_receipt(data)               # sign
-    try:
-        database.save_receipt(data)                      # save
-    except sqlite3.IntegrityError:
-        raise HTTPException(status_code=500, detail="Receipt number clash, please retry")
-    return data                                          # reply
+    with _lock:
+        data["receipt_no"] = next_receipt_no()           # get number
+        data["signature"] = sign_receipt(data)           # sign exactly the six fields
+        try:
+            database.save_receipt(data)                  # save
+        except sqlite3.IntegrityError:
+            raise HTTPException(status_code=500, detail="Receipt number clash, please retry")
+    no = data["receipt_no"]
+    return {"receipt_no": no, "pdf_url": f"/receipts/{no}/pdf"}   # reply (the contract)
 
 
 @router.get("/receipts/{receipt_no}/pdf")

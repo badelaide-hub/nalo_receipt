@@ -29,12 +29,15 @@ def init_db():
 
 
 def save_receipt(data: dict) -> None:
-    """Insert a receipt. Raises sqlite3.IntegrityError if receipt_no exists."""
+    """Insert a receipt. Raises sqlite3.IntegrityError if receipt_no exists.
+
+    data uses the contract's names: amount is in pesewas, stored in amount_pesewas.
+    """
     with get_conn() as conn:
         conn.execute(
             """INSERT INTO receipts
                (receipt_no, name, amount_pesewas, category, reason, date, signature)
-               VALUES (:receipt_no, :name, :amount_pesewas, :category, :reason, :date, :signature)""",
+               VALUES (:receipt_no, :name, :amount, :category, :reason, :date, :signature)""",
             data,
         )
 
@@ -42,6 +45,8 @@ def save_receipt(data: dict) -> None:
 def get_receipt(receipt_no: str) -> dict | None:
     with get_conn() as conn:
         row = conn.execute(
-            "SELECT * FROM receipts WHERE receipt_no = ?", (receipt_no,)
+            # Back to the contract's names: amount (pesewas), plus the signature.
+            """SELECT receipt_no, name, amount_pesewas AS amount, category, reason, date, signature
+               FROM receipts WHERE receipt_no = ?""", (receipt_no,)
         ).fetchone()
     return dict(row) if row else None
