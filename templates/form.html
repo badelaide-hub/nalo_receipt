@@ -101,7 +101,7 @@
               <label for="reason">What it’s for</label>
               <div class="input input-reason">
                 <svg aria-hidden="true"><use href="#i-text"/></svg>
-                <textarea id="reason" name="reason" rows="3" autocomplete="off"
+                <textarea id="reason" name="reason" rows="2" autocomplete="off"
                           placeholder="For example: Bulk SMS onboarding session"
                           aria-describedby="reason-count reason-error"></textarea>
               </div>
@@ -126,9 +126,10 @@
           </form>
         </div>
 
-        <section class="result" id="result" tabindex="-1" aria-labelledby="result-title" hidden>
-          <div class="result-mark" aria-hidden="true"><svg><use href="#i-check"/></svg></div>
-          <h2 id="result-title">Receipt <span class="tnum" data-result="number"></span> is ready</h2>
+        <section class="result" id="result" tabindex="-1" aria-labelledby="result-title" data-state="checking" hidden>
+          {#- Dashed ring while the signature is checked, the orange check only once it is confirmed -#}
+          <div class="result-mark" id="result-mark" aria-hidden="true"><svg><use href="#i-check"/></svg></div>
+          <h2 id="result-title">Receipt <span class="tnum" data-result="number"></span> saved</h2>
           <p class="result-text" data-result="summary"></p>
           <div class="result-actions">
             <a class="btn btn-primary" id="download" href="#" download>
@@ -138,7 +139,7 @@
               <svg aria-hidden="true"><use href="#i-shield"/></svg>Check it like a customer
             </a>
           </div>
-          <p class="result-proof" id="result-proof" data-state="checking" aria-live="polite">Checking the signature…</p>
+          <p class="result-proof" id="result-proof" data-proof data-state="checking" aria-live="polite">Checking the signature…</p>
           <button class="btn-text" id="create-another" type="button">
             <svg aria-hidden="true"><use href="#i-plus"/></svg>Create another
           </button>
@@ -149,7 +150,7 @@
         <button class="preview-head" id="preview-toggle" type="button" aria-expanded="false" aria-controls="preview-body">
           <span class="preview-handle" aria-hidden="true"></span>
           <span class="preview-head-text">
-            <span class="preview-head-title">Receipt preview</span>
+            <span class="preview-head-title" id="preview-title">Receipt preview</span>
             <span class="preview-head-sum tnum" id="preview-sum">GHS 0.00</span>
           </span>
           <svg class="preview-chevron" aria-hidden="true"><use href="#i-chevron"/></svg>
@@ -210,10 +211,16 @@
               </div>
             </div>
           </div>
-          <div class="preview-actions" id="preview-actions" hidden>
+        </div>
+
+        {#- Phone only: what to do next, pinned to the bottom of the sheet in thumb reach -#}
+        <div class="preview-actions" id="preview-actions" hidden>
+          <p class="result-proof" data-proof data-state="checking" aria-live="polite">Checking the signature…</p>
+          <div class="preview-buttons">
             <a class="btn btn-primary" id="download-sheet" href="#" download>
               <svg aria-hidden="true"><use href="#i-download"/></svg>Download PDF
             </a>
+            <button class="btn btn-ghost" id="create-another-sheet" type="button">Create another</button>
           </div>
         </div>
       </section>

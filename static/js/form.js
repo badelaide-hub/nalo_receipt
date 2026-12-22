@@ -25,7 +25,10 @@
   const banner = $("#banner");
   const result = $("#result");
   const toggle = $("#preview-toggle");
+  const sheetTitle = $("#preview-title");
   const backdrop = $("#sheet-backdrop");
+  const compose = $(".compose");
+  const topbar = $(".topbar");
   const announcer = $("#announcer");
   const out = (name) => receipt.querySelector(`[data-out="${name}"]`);
 
@@ -94,8 +97,17 @@
     field.classList.toggle("has-error", Boolean(message));
     const box = field.querySelector(".input");
     if (box) box.classList.toggle("is-invalid", Boolean(message));
-    if (inputs[name]) inputs[name].setAttribute("aria-invalid", message ? "true" : "false");
+    const targets = inputs[name] ? [inputs[name]] : categoryInputs;
+    for (const input of targets) input.setAttribute("aria-invalid", message ? "true" : "false");
     error.textContent = message;
+  }
+
+  // Bring a field fully into view, label included, then put the cursor in it.
+  function focusField(name) {
+    const target = name === "category" ? (categoryInputs.find((input) => input.checked) || categoryInputs[0]) : inputs[name];
+    const field = form.querySelector(`[data-field="${name}"]`);
+    field.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
+    target.focus({ preventScroll: true });
   }
 
   function checkField(name) {
@@ -118,7 +130,8 @@
     const amount = parseAmount(inputs.amount.value);
     const shown = amount.pesewas ? formatPesewas(amount.pesewas) : "";
     setText(out("amount"), shown, "0.00");
-    $("#preview-sum").textContent = `GHS ${shown || "0.00"}`;
+    out("amount").parentElement.style.setProperty("--amount-len", shown.length || 4);   // phone sheet sizing
+    $("#preview-sum").textContent = `GHS ${shown || "0.00"}`;   // no line break inside an amount
 
     const category = selectedCategory();
     const chip = out("category");
@@ -171,25 +184,30 @@
   }
 
   // FastAPI's own errors send detail as a list; ours send a sentence.
+  // Returns the first field the server pointed at, so the page can take the person there.
   function applyServerError(status, body) {
     const detail = body && body.detail;
     if (Array.isArray(detail)) {
-      let placed = false;
+      let first = null;
       for (const item of detail) {
         const field = Array.isArray(item.loc) ? item.loc[item.loc.length - 1] : null;
         if (field && checks[field]) {
-          showError(field, item.msg || "Check this field.");
-          placed = true;
+          // Our own plain sentence if this page can tell what is wrong; FastAPI's
+          // wording ("Input should be a valid decimal") is for programmers.
+          showError(field, checks[field]() || "The server did not accept this. Check it and try again.");
+          touched.add(field);
+          first = first || field;
         }
       }
-      showBanner("Check the highlighted details", placed ? "The server could not accept some of them." : "The server could not accept the form.", "error");
-      return;
+      showBanner("Check the highlighted details", first ? "The server could not accept some of them." : "The server could not accept the form.", "error");
+      return first;
     }
     if (typeof detail === "string" && status < 500) {
       showBanner("The receipt was not created", detail, "error");
       return;
     }
     showBanner("The receipt was not created", "Something went wrong on the server. Your details are still here: press Generate receipt to try again.", "error");
+    return null;
   }
 
   // ---------- Phone: the receipt sheet ----------
@@ -198,12 +216,60 @@
 
   function setSheet(open) {
     if (!phone.matches) open = false;
+    const focusWasBehind = compose.contains(document.activeElement);
     preview.classList.toggle("is-open", open);
     toggle.setAttribute("aria-expanded", String(open));
     backdrop.hidden = !open;
+    // While the sheet covers the page, only the sheet can be used, by keyboard
+    // and screen reader too. Focus moves into the sheet instead of getting lost.
+    compose.inert = open;
+    topbar.inert = open;
+    if (open && focusWasBehind) toggle.focus({ preventScroll: true });
   }
 
-  toggle.addEventListener("click", () => setSheet(!preview.classList.contains("is-open")));
+  // Tap the bar to open or close it, or drag it with a finger. A quick flick is
+  // enough; a slow drag has to go past 64px.
+  let drag = null;
+  let dragged = false;
+  toggle.addEventListener("pointerdown", (event) => {
+    if (!phone.matches || !event.isPrimary || event.button !== 0) return;
+    drag = { y: event.clientY, time: performance.now(), open: preview.classList.contains("is-open"), moved: false, closed: 0 };
+    dragged = false;
+  });
+  toggle.addEventListener("pointermove", (event) => {
+    if (!drag) return;
+    const dy = event.clientY - drag.y;
+    if (!drag.moved) {
+      if (Math.abs(dy) < 8) return;
+      drag.moved = true;
+      drag.closed = preview.offsetHeight - 96;   // measured once per drag; the same 96px peek as the CSS
+      try { toggle.setPointerCapture(event.pointerId); } catch (error) { /* pointer already gone */ }
+      preview.classList.add("is-dragging");
+    }
+    const y = Math.min(Math.max((drag.open ? 0 : drag.closed) + dy, 0), drag.closed);
+    preview.style.transform = `translateY(${y}px)`;
+  });
+  function endDrag(event) {
+    if (!drag) return;
+    const { moved, y, time, open } = drag;
+    drag = null;
+    if (!moved) return;   // a plain tap: the click handler opens or closes it
+    dragged = true;
+    preview.classList.remove("is-dragging");
+    preview.style.transform = "";
+    const dy = event.clientY - y;
+    const speed = dy / Math.max(performance.now() - time, 1);   // px per ms
+    if (dy < -64 || speed < -0.3) setSheet(true);
+    else if (dy > 64 || speed > 0.3) setSheet(false);
+    else setSheet(open);
+  }
+  toggle.addEventListener("pointerup", endDrag);
+  toggle.addEventListener("pointercancel", endDrag);
+
+  toggle.addEventListener("click", () => {
+    if (dragged) { dragged = false; return; }   // the drag already decided
+    setSheet(!preview.classList.contains("is-open"));
+  });
   backdrop.addEventListener("click", () => setSheet(false));
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && preview.classList.contains("is-open")) {
@@ -221,6 +287,7 @@
     generate.disabled = on;
     generate.setAttribute("aria-busy", String(on));
     generateLabel.textContent = on ? "Making it happen…" : "Generate receipt";
+    if (on) sheetTitle.textContent = "Making it happen…";   // on phones the button is behind the sheet
     for (const el of [...Object.values(inputs), ...categoryInputs]) el.readOnly = on;
     categoryInputs.forEach((input) => { input.disabled = on && !input.checked; });
   }
@@ -247,24 +314,41 @@
     const no = created.receipt_no;
     composeForm.hidden = true;
     result.hidden = false;
-    result.querySelector('[data-result="number"]').textContent = no;
     result.querySelector('[data-result="summary"]').textContent =
-      `Signed and saved for ${inputs.name.value.trim()}, GHS ${amountText}. The download is ready now.`;
+      `Signed and saved for ${inputs.name.value.trim()}, GHS ${amountText}. The download is ready now.`;
     for (const link of [$("#download"), $("#download-sheet")]) {
       link.href = created.pdf_url;
       link.setAttribute("download", `${no}.pdf`);
     }
     $("#check-link").href = `/check/${encodeURIComponent(no)}`;
     $("#preview-actions").hidden = false;
-    setProof("checking", "Checking the signature…");
+    sheetTitle.textContent = `Receipt ${no}`;
+    setProof(no, "checking", "Checking the signature…");
     announcer.textContent = `Receipt ${no} created.`;
-    if (!phone.matches) result.focus();
+    if (phone.matches) $("#download-sheet").focus({ preventScroll: true });
+    else result.focus();
   }
 
-  function setProof(state, text) {
-    const proof = $("#result-proof");
-    proof.dataset.state = state;
-    proof.textContent = text;
+  // The headline, the round mark and the proof line follow the signature check:
+  // "saved" while checking, "ready" with the check mark only once it is confirmed.
+  function setProof(no, state, text) {
+    const number = document.createElement("span");
+    number.className = "tnum";
+    number.dataset.result = "number";
+    number.textContent = no;
+    const ending = { valid: " is ready", invalid: " is not safe to hand out" }[state] || " saved";
+    $("#result-title").replaceChildren("Receipt ", number, ending);
+    result.dataset.state = state;
+    $("#result-mark use").setAttribute("href", state === "invalid" ? "#i-alert" : "#i-check");
+    for (const proof of document.querySelectorAll("[data-proof]")) {
+      proof.dataset.state = state;
+      proof.textContent = text;
+    }
+    // A receipt that failed its check should not look like the obvious next step.
+    for (const link of [$("#download"), $("#download-sheet")]) {
+      link.classList.toggle("btn-primary", state !== "invalid");
+      link.classList.toggle("btn-ghost", state === "invalid");
+    }
   }
 
   function resetAll() {
@@ -284,6 +368,7 @@
     $("#preview-actions").hidden = true;
     result.hidden = true;
     composeForm.hidden = false;
+    sheetTitle.textContent = "Receipt preview";
     setSheet(false);
     updatePreview();
     inputs.name.focus();
@@ -320,8 +405,7 @@
     for (const name of Object.keys(checks)) touched.add(name);
     const failed = Object.keys(checks).filter((name) => checkField(name));
     if (failed.length) {
-      const first = failed[0] === "category" ? categoryInputs[0] : inputs[failed[0]];
-      first.focus();
+      focusField(failed[0]);
       return;
     }
 
@@ -352,18 +436,16 @@
         body: JSON.stringify(payload),
       });
       if (!response.ok || !body || !body.receipt_no) {
-        run.stop();
-        setSending(false);
-        setSheet(false);
-        applyServerError(response.status, body);
+        sendFailed();
+        const field = applyServerError(response.status, body);
+        if (field) focusField(field); else generate.focus({ preventScroll: true });
         return;
       }
       created = body;
     } catch (error) {
-      run.stop();
-      setSending(false);
-      setSheet(false);
+      sendFailed();
       networkProblem(error);
+      generate.focus({ preventScroll: true });
       return;
     }
 
@@ -380,17 +462,26 @@
       verified = null;
     }
 
+    const no = created.receipt_no;
     if (verified && verified.valid === true) {
       await run.finish("signed", () => showSigned(created, verified));
-      setProof("valid", "Signature checked: this receipt is genuine.");
+      setProof(no, "valid", "Signature checked: this receipt is genuine.");
     } else if (verified && verified.valid === false) {
       await run.finish("broken", () => showSigned(created, verified));
-      setProof("invalid", "Saved, but the signature did not check out. Don’t hand this receipt out; tell the team.");
+      setProof(no, "invalid", "Saved, but the signature did not check out. Don’t hand this receipt out; tell the team.");
     } else {
       run.stop();
       showSigned(created, null);
-      setProof("unknown", "Saved, but the signature could not be checked just now. Use “Check it like a customer” to try again.");
+      setProof(no, "unknown", "Saved, but the signature could not be checked just now. Use “Check it like a customer” to try again.");
     }
+  }
+
+  // Sending failed: the line stops where it got to, the form comes back as it was.
+  function sendFailed() {
+    run.stop();
+    setSending(false);
+    sheetTitle.textContent = "Receipt preview";
+    setSheet(false);
   }
 
   // ---------- Wiring ----------
@@ -431,6 +522,7 @@
 
   form.addEventListener("submit", submit);
   $("#create-another").addEventListener("click", resetAll);
+  $("#create-another-sheet").addEventListener("click", resetAll);
 
   new ResizeObserver(fitPaper).observe(paper);
   out("date").textContent = todayISO();

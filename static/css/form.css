@@ -2,6 +2,10 @@
    side and the live receipt on the other. Phone: form first, receipt peeking
    from the bottom. */
 
+/* Keep the scrollbar's space even when the page is short (after signing), so the
+   panel doesn't jump sideways when the scrollbar comes and goes. */
+html { scrollbar-gutter: stable; }
+
 .form-page {
   position: relative;
   min-height: 100vh;
@@ -23,7 +27,7 @@
   position: relative;
   max-width: 1240px;
   margin: 0 auto;
-  padding: 20px clamp(12px, 3vw, 32px) 16px;
+  padding: 16px clamp(12px, 3vw, 32px) 14px;
 }
 .brand-pill {
   display: inline-flex;
@@ -71,7 +75,7 @@
 
 /* ---------- The form side ---------- */
 .compose {
-  padding: clamp(24px, 4vw, 56px);
+  padding: clamp(24px, 2.9vw, 40px);
   min-width: 0;
 }
 .compose h1 {
@@ -82,17 +86,18 @@
   text-wrap: balance;
 }
 .intro {
-  max-width: 44ch;
-  margin-top: 12px;
+  max-width: 46ch;
+  margin-top: 10px;
   color: var(--ink-soft);
   font-size: var(--text-md);
+  text-wrap: pretty;
 }
 
 #receipt-form {
   display: flex;
   flex-direction: column;
-  gap: 22px;
-  margin-top: 32px;
+  gap: 18px;
+  margin-top: 26px;
 }
 
 .field { margin: 0; padding: 0; border: 0; min-width: 0; }
@@ -137,7 +142,13 @@
 
 .input-reason { align-items: flex-start; }
 .input-reason > svg { margin-top: 15px; }
-.input-reason textarea { resize: vertical; min-height: 76px; line-height: 1.45; }
+.input-reason textarea {
+  resize: vertical;
+  min-height: 70px;          /* two lines */
+  max-height: 200px;
+  field-sizing: content;     /* grows as they type, where supported (Chrome, Edge) */
+  line-height: 1.45;
+}
 
 /* Category tiles: real radio buttons, drawn like Nalo's round product icons */
 .tiles {
@@ -150,8 +161,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 12px 4px 10px;
+  gap: 6px;
+  padding: 10px 4px 8px;
   border: 1px solid var(--line-soft);
   border-radius: 16px;
   background: var(--white);
@@ -165,8 +176,8 @@
 .tile-icon {
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   background: var(--c);
   color: var(--white);
@@ -211,7 +222,7 @@
 .tile:has(input:checked) .tile-name { font-weight: 600; }
 .tile:has(input:checked) .tile-check { opacity: 1; transform: scale(1); }
 .tile:has(input:focus-visible) { outline: 2px solid var(--blue); outline-offset: 2px; }
-.field.has-error .tile { border-color: #E9B8B8; }
+.field.has-error .tiles { outline: 1px solid var(--invalid); outline-offset: 4px; border-radius: 18px; }
 
 /* Shared line-icon style for inputs and buttons */
 .input > svg, .btn svg, .btn-text svg, .banner-icon, .preview-chevron, .result-mark svg {
@@ -263,6 +274,8 @@
 }
 .is-sending .orbit { display: block; animation: orbit-spin 900ms linear infinite; }
 .is-sending .btn-generate:disabled { background: var(--blue); cursor: progress; }
+.is-sending #receipt-form .field { opacity: 0.6; cursor: progress; transition: opacity var(--medium) var(--ease-out); }
+.is-sending #receipt-form :is(input, textarea, label) { cursor: progress; }
 @keyframes orbit-spin { to { transform: rotate(360deg); } }
 
 /* ---------- Success ---------- */
@@ -273,11 +286,15 @@
   place-items: center;
   width: 44px;
   height: 44px;
+  border: 1.5px dashed #C3C9D2;   /* empty, like the seal before it is signed */
   border-radius: 50%;
-  background: var(--orange);
-  color: var(--ink);
+  color: transparent;
 }
 .result-mark svg { width: 22px; height: 22px; stroke-width: 2.4; }
+.result[data-state="valid"] .result-mark { border-color: transparent; background: var(--orange); color: var(--ink); }
+.result[data-state="invalid"] .result-mark { border-color: transparent; background: var(--invalid-tint); color: var(--invalid); }
+.result:is([data-state="valid"], [data-state="invalid"]) .result-mark { animation: mark-in 220ms var(--ease-out) both; }
+@keyframes mark-in { from { opacity: 0; transform: scale(0.85); } }
 .result h2 {
   margin-top: 20px;
   font-size: clamp(1.75rem, 1.3rem + 1.6vw, 2.25rem);
@@ -372,7 +389,7 @@
 /* Placeholders: 4.8:1 for normal text, 3.3:1 for the big amount (large text needs 3:1) */
 .receipt.is-preview .is-empty { color: var(--ink-faint); font-weight: 400; }
 .receipt.is-preview .amount .is-empty { color: #8A919C; font-weight: 800; }
-.receipt.is-preview .category-chip:has(.is-empty) { background: #F3F4F6; }
+.receipt.is-preview .category-chip:has(.is-empty) { outline: 1px dashed #C3C9D2; outline-offset: -1px; background: var(--white); }
 .receipt.is-preview .category-chip:has(.is-empty)::before { background: #C9CED6; }
 .preview-badge {
   display: inline-block;
@@ -417,7 +434,7 @@
     left: 0;
     right: 0;
     bottom: 0;
-    height: min(92dvh, 860px);
+    max-height: min(92dvh, 860px);
     padding: 0;
     border-radius: 22px 22px 0 0;
     box-shadow: 0 -12px 40px -12px rgba(18, 20, 23, 0.28);
@@ -427,6 +444,7 @@
     flex-direction: column;
   }
   .preview.is-open { transform: translateY(0); }
+  .preview.is-dragging { transition: none; user-select: none; -webkit-user-select: none; }
 
   .preview-head {
     display: flex;
@@ -439,6 +457,7 @@
     background: none;
     text-align: left;
     cursor: pointer;
+    touch-action: none;   /* a finger drag moves the sheet, not the page */
   }
   .preview-handle {
     position: absolute;
@@ -451,7 +470,7 @@
     background: rgba(18, 20, 23, 0.2);
   }
   .preview-head-text { flex: 1; display: flex; justify-content: space-between; gap: 12px; min-width: 0; }
-  .preview-head-title { font-weight: 600; }
+  .preview-head-title { flex: none; font-weight: 600; white-space: nowrap; }
   .preview-head-sum { color: var(--ink-soft); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .preview-chevron { width: 20px; height: 20px; flex: none; transition: transform var(--medium) var(--ease-out); }
   .preview.is-open .preview-chevron { transform: rotate(180deg); }
@@ -464,13 +483,68 @@
     padding: 4px 20px 24px;
     overscroll-behavior: contain;
   }
-  .paper { max-width: 420px; }
+  .paper { max-width: 440px; }
+
+  /* After signing: proof and next steps pinned to the bottom of the sheet */
   .preview-actions:not([hidden]) {
-    display: flex;
-    justify-content: center;
-    margin-top: 16px;
+    flex: none;
+    display: grid;
+    gap: 10px;
+    padding: 12px 20px calc(14px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid rgba(18, 20, 23, 0.08);
   }
-  .preview-actions .btn { width: 100%; max-width: 420px; }
+  .preview-actions .result-proof { margin: 0; padding: 10px 12px; }
+  .preview-buttons { display: flex; gap: 8px; }
+  .preview-buttons .btn { flex: 1 1 auto; padding: 0 14px; white-space: nowrap; }
+
+  /* The receipt in the sheet is laid out for a phone instead of being a shrunken
+     A4 page (text was 5 to 7px). Same content and order as the PDF; the PDF
+     itself (receipt.css) does not change. */
+  .paper { aspect-ratio: auto; }
+  .paper-clip { position: relative; inset: auto; }
+  .paper-scale { width: auto; transform: none; }
+  .receipt.is-preview { width: auto; height: auto; }
+  .receipt.is-preview .receipt-band { height: 44px; }
+  .receipt.is-preview .receipt-band svg { height: 22px; }
+  .receipt.is-preview .receipt-body { padding: 16px 20px 0; }
+  .receipt.is-preview .logo-slot { width: 92px; height: 26px; }
+  .receipt.is-preview .receipt-kind h2 { font-size: 14px; }
+  .receipt.is-preview .receipt-kind p { font-size: 13px; }
+  .receipt.is-preview .preview-badge { font-size: 12px; }
+  .receipt.is-preview .receipt-amount { margin-top: 26px; }
+  /* Long amounts get smaller instead of breaking: 12 characters ("9,999,999.99")
+     fit at full size, and --amount-len (set by form.js) scales anything longer. */
+  .receipt.is-preview .receipt-amount .amount {
+    font-size: min(clamp(34px, 10.5vw, 44px), calc(126vw / max(var(--amount-len, 12), 12)));
+    overflow-wrap: normal;
+  }
+  .receipt.is-preview .receipt-details { margin-top: 20px; }
+  .receipt.is-preview .receipt-details > div { gap: 12px; padding: 10px 0; }
+  .receipt.is-preview .receipt-details dt { width: 100px; font-size: 13px; line-height: 1.7; }
+  .receipt.is-preview .receipt-details .is-name dd { font-size: 16px; }
+  .receipt.is-preview .receipt-proof {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "seal qr" "text text";
+    align-items: center;
+    gap: 16px;
+    margin-top: 22px;
+  }
+  .receipt.is-preview .receipt-seal { grid-area: seal; width: 92px; height: 92px; }
+  .receipt.is-preview .seal-placeholder { padding: 10px; }
+  .receipt.is-preview .receipt-qr { grid-area: qr; justify-self: end; margin: 0; }
+  .receipt.is-preview .receipt-qr img,
+  .receipt.is-preview .qr-slot { width: 112px; height: 112px; }
+  .receipt.is-preview .qr-slot { padding: 12px; font-size: 12px; }
+  .receipt.is-preview .proof-text { grid-area: text; max-width: none; }
+  .receipt.is-preview .receipt-foot {
+    position: static;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 22px;
+    padding: 14px 20px 18px;
+  }
+  .receipt.is-preview .receipt-foot .contact { text-align: left; }
 
   .sheet-backdrop:not([hidden]) {
     display: block;
@@ -485,7 +559,7 @@
   .tiles { gap: 6px; }
   .tile { padding: 10px 2px 8px; border-radius: 14px; }
   .tile-icon { width: 34px; height: 34px; }
-  .tile-name { font-size: 11.5px; }
+  .tile-name { font-size: 12px; }
   .result-actions .btn { width: 100%; }
 }
 
