@@ -1,0 +1,18 @@
+# Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# Data and secrets: never in Git
+*.db
+*.sqlite
+*.sqlite3
+*.pem
+*.key
+.env
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
