@@ -168,7 +168,9 @@
         // Same labels as the printed receipt, so the two are easy to compare.
         for (const value of details.querySelectorAll("[data-key]")) {
           const key = value.dataset.key;
-          value.textContent = key === "amount" ? `GHS ${data[key]}` : (data[key] ?? "–");
+          // The API sends "1200.50"; the paper prints "1,200.50", so add the commas here.
+          const money = (text) => String(text).replace(/^\d+/, (whole) => whole.replace(/\B(?=(\d{3})+$)/g, ","));
+          value.textContent = key === "amount" ? `GHS ${money(data[key])}` : (data[key] ?? "–");
           value.classList.remove("is-waiting");
         }
         details.removeAttribute("aria-busy");
