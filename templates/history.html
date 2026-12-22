@@ -22,7 +22,7 @@
 </head>
 <body class="app-page history-page" data-base-url="{{ base_url }}">
   {% include "partials/icons.html" %}
-  <div class="page-field nalo-field" aria-hidden="true"></div>
+  {% include "partials/field.html" %}
   {% set current = "history" %}{% include "partials/topbar.html" %}
 
   <main class="workspace">
@@ -97,9 +97,7 @@
           </div>
 
           <div class="ticket-actions">
-            <a class="btn btn-primary" id="ticket-download" href="#" download>
-              <svg class="line" aria-hidden="true"><use href="#i-download"/></svg>Download PDF
-            </a>
+            {% with id = "ticket-download", line = true %}{% include "partials/download_button.html" %}{% endwith %}
             <button class="btn btn-ghost btn-share" id="ticket-share" type="button" aria-expanded="false" aria-controls="share-options-ticket">
               <svg aria-hidden="true"><use href="#i-share"/></svg><span>Share</span>
             </button>

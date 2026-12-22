@@ -1,0 +1,16 @@
+{#- A Download button that answers the tap at once (share.js, NaloShare.attachDownload):
+    Download PDF → Preparing PDF… → Downloaded, or Try again if the PDF can't be fetched.
+    All four labels sit in the same spot and only one is visible, so the button is
+    always as wide as its longest label and never pushes Share sideways.
+    Without JavaScript it is a plain download link. -#}
+<a class="btn btn-primary btn-download" id="{{ id }}" href="#" download data-dl="idle">
+  <svg class="dl-icon{% if line %} line{% endif %}" aria-hidden="true"><use href="#i-download"/></svg>
+  {#- Downloaded: a thick white tick that draws itself (inline, so every browser can animate it) -#}
+  <svg class="dl-tick" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+  <span class="dl-labels">
+    <span data-dl-label="idle">{{ "Download" if short else "Download PDF" }}</span>
+    <span data-dl-label="busy">{{ "Preparing…" if short else "Preparing PDF…" }}</span>
+    <span data-dl-label="done">Downloaded</span>
+    <span data-dl-label="error">Try again</span>
+  </span>
+</a>

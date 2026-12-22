@@ -1,0 +1,11 @@
+{#- The colour behind the app pages (form and History), back to front:
+    Nalo's colour field (unchanged), the category glow (form page only), the
+    ring of light when a receipt is signed, and a fine grain on top.
+    Nothing moves on its own: the glow fades when a category is picked and the
+    ring plays once at signing, by opacity and transform only. -#}
+<div class="page-field" aria-hidden="true">
+  <div class="field-base nalo-field"></div>
+  <div class="field-glow" id="field-glow"></div>
+  <div class="field-wave" id="field-wave" hidden></div>
+  <div class="field-grain"></div>
+</div>

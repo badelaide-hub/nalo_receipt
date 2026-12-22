@@ -25,6 +25,7 @@
   const download = $("#ticket-download");
   const shareButton = $("#ticket-share");
   const share = NaloShare.attach(shareButton, $("#share-options-ticket"));
+  const downloader = NaloShare.attachDownload(download);   // "Preparing PDF…", then "Downloaded"
 
   const phone = window.matchMedia("(max-width: 899px)");
   const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -245,8 +246,7 @@
     if (stampDate) stampDate.textContent = longDate(receipt.date).toUpperCase();
     detail.dataset.category = receipt.key || "other";
     sheet.dataset.category = receipt.key || "other";
-    download.href = `/receipts/${encodeURIComponent(no)}/pdf`;
-    download.setAttribute("download", `${no}.pdf`);
+    downloader.set(receipt);
     $("#ticket-check").href = `/check/${encodeURIComponent(no)}`;
     NaloShare.rank(shareButton, download);
     share.set(receipt, { prefetch: false });
@@ -259,7 +259,7 @@
     // Arrowing quickly through the list asks the server only for the one they stop on
     checkTimer = setTimeout(() => {
       check(no);
-      NaloShare.prepare(receipt);   // the PDF, ready for Share
+      NaloShare.prepare(receipt);   // the PDF, ready for Share and Download
     }, quiet ? 180 : 0);
 
     empty.hidden = true;

@@ -49,6 +49,8 @@
     NaloShare.attach($("#share-sheet"), $("#share-options-sheet")),
   ];
   const actionPairs = [[$("#share"), $("#download")], [$("#share-sheet"), $("#download-sheet")]];
+  // Download buttons (share.js): "Preparing PDF…" at once, then "Downloaded"
+  const downloads = [NaloShare.attachDownload($("#download")), NaloShare.attachDownload($("#download-sheet"))];
 
   let sending = false;     // stops a second click making a second receipt
   let run = null;          // the current signing animation
@@ -180,6 +182,61 @@
     return message;
   }
 
+  // ---------- The background answers: category glow and the signing wave ----------
+  // (the layers are in partials/field.html, the look in app.css)
+
+  const fieldGlow = $("#field-glow");
+  const fieldWave = $("#field-wave");
+  let glowKey = "none";
+  let glowTimer = 0;
+
+  // Pick USSD and an orange warmth comes into the colour behind the page. The
+  // colour is changed only while the glow is faded out, so it is never redrawn
+  // while visible. "Other" and no choice have no glow.
+  function setGlow(key) {
+    if (!fieldGlow || key === glowKey) return;
+    glowKey = key;
+    clearTimeout(glowTimer);
+    const colour = key === "none" || key === "other"
+      ? ""
+      : getComputedStyle(document.documentElement).getPropertyValue(`--cat-${key}`).trim();
+    const fadeIn = () => {
+      if (!colour) return;
+      fieldGlow.style.setProperty("--glow", colour);
+      fieldGlow.classList.add("is-on");
+    };
+    if (fieldGlow.classList.contains("is-on")) {
+      fieldGlow.classList.remove("is-on");
+      glowTimer = setTimeout(fadeIn, 400);   // fade out, swap unseen, fade in
+    } else {
+      fadeIn();
+    }
+  }
+
+  // When the seal closes, one ring of light goes out from the receipt across the
+  // colour, once (1.1s, while nothing waits on it). Not with reduce motion, and
+  // not on phones: there the receipt sheet covers the colour, so nobody would see
+  // it, and the phone would still have to draw a layer about 4000px square.
+  function waveFrom(el) {
+    if (!fieldWave || reduceMotion || phone.matches) return;
+    const box = el.getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height / 2;
+    // half the square = distance from the receipt to the window's farthest corner
+    const half = Math.ceil(Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)));
+    fieldWave.style.cssText = `left:${Math.round(x - half)}px;top:${Math.round(y - half)}px;width:${half * 2}px;height:${half * 2}px`;
+    fieldWave.hidden = false;
+    fieldWave.classList.remove("is-going");
+    void fieldWave.offsetWidth;   // restarts the pulse if one is still running
+    fieldWave.classList.add("is-going");
+  }
+  if (fieldWave) {
+    fieldWave.addEventListener("animationend", () => {
+      fieldWave.classList.remove("is-going");
+      fieldWave.hidden = true;   // gone when not in use, so it costs nothing
+    });
+  }
+
   // ---------- The live receipt ----------
 
   function setText(el, text, placeholder) {
@@ -214,6 +271,7 @@
     }
     receipt.dataset.category = category ? category.key : "other";
     panel.dataset.category = category ? category.key : "none";
+    setGlow(panel.dataset.category);
 
     const used = inputs.reason.value.trim().length;
     $("#reason-used").textContent = used;
@@ -426,15 +484,12 @@
     result.hidden = false;
     result.querySelector('[data-result="summary"]').textContent =
       `Signed and saved for ${inputs.name.value.trim()}, GHS ${amountText}. The download is ready now.`;
-    for (const link of [$("#download"), $("#download-sheet")]) {
-      link.href = created.pdf_url;
-      link.setAttribute("download", `${no}.pdf`);
-    }
     $("#check-link").href = `/check/${encodeURIComponent(no)}`;
-    // Share gets the receipt now and starts fetching the PDF in the background,
-    // so it is ready by the time anyone taps Share.
+    // Share and Download get the receipt now, and the PDF starts coming in the
+    // background, so it is ready by the time anyone taps either.
     const shared = { receipt_no: no, name: inputs.name.value.trim(), amount: amountText };
     for (const share of shares) share.set(shared);
+    for (const download of downloads) download.set(shared);
     $("#preview-actions").hidden = false;
     setTitle(`Receipt ${no}`);
     setProof(no, "checking", "Checking the signature…");
@@ -591,6 +646,7 @@
         showSigned(created, verified);
         receipt.classList.add("is-paid");
         pill.classList.add("is-signed");
+        waveFrom(paper);
       });
       setProof(no, "valid", "Signature checked: this receipt is genuine.");
     } else if (verified && verified.valid === false) {
@@ -612,6 +668,46 @@
   }
 
   // ---------- Wiring ----------
+
+  // The amount box takes only what an amount can hold: digits, commas and one dot.
+  // Anything else is dropped as it is typed or pasted ("GHS 1,200.50" pasted
+  // becomes "1,200.50"), the cursor stays where it was, and the hint says why for
+  // a moment. Phones open their number pad because of inputmode="decimal".
+  // Added before the listeners below, so the preview only ever sees clean text.
+  const amountHint = $("#amount-hint");
+  const amountHintText = amountHint.textContent;
+  let hintTimer = 0;
+  function amountChars(text) {
+    let dot = false;
+    let kept = "";
+    for (const ch of text) {
+      if ((ch >= "0" && ch <= "9") || ch === ",") kept += ch;
+      else if (ch === "." && !dot) { kept += ch; dot = true; }
+    }
+    return kept;
+  }
+  function cleanAmount() {
+    const el = inputs.amount;
+    const raw = el.value;
+    const clean = amountChars(raw);
+    if (clean === raw) return;
+    const caret = amountChars(raw.slice(0, el.selectionStart ?? raw.length)).length;
+    el.value = clean;
+    el.setSelectionRange(caret, caret);
+    if (!amountHint.classList.contains("is-nudged")) announcer.textContent = "Numbers only in the amount.";
+    amountHint.textContent = "Numbers only here, like 200 or 1,200.50";
+    amountHint.classList.add("is-nudged");
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => {
+      amountHint.textContent = amountHintText;
+      amountHint.classList.remove("is-nudged");
+    }, 2400);
+  }
+  inputs.amount.addEventListener("input", (event) => { if (!event.isComposing) cleanAmount(); });
+  inputs.amount.addEventListener("compositionend", () => {
+    cleanAmount();
+    updatePreview();
+  });
 
   for (const [name, input] of Object.entries(inputs)) {
     input.addEventListener("input", () => {

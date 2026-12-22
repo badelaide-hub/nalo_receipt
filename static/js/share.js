@@ -1,14 +1,16 @@
-/* Share a receipt: the phone's or Mac's own share sheet with the PDF file in
-   it, or, where the browser can't do that, a row of WhatsApp / Email / Copy link.
+/* Share and Download a receipt. Share: the phone's or Mac's own share sheet with
+   the PDF file in it, or, where the browser can't do that, a row of WhatsApp /
+   Email / Copy link. Download: answers the tap at once and never saves twice.
    Used by the form page and the History page:
 
      const share = NaloShare.attach(button, optionsPanel);
-     share.set({ receipt_no: "NALO-0001", name: "Ama Mensah", amount: "200.00" });
+     const download = NaloShare.attachDownload(link);
+     share.set(receipt); download.set(receipt);   // { receipt_no, name, amount }
 
-   Why the PDF is fetched early: an iPhone only opens the share sheet straight
-   after a tap. Fetching the file after the tap takes too long and the iPhone
-   refuses, so the file is fetched as soon as the receipt exists and is ready
-   in memory when the tap comes. */
+   Why the PDF is fetched early: the server takes about a second and a half to
+   make it. Fetched as soon as the receipt exists, it is waiting in memory when
+   the tap comes, so Download saves it instantly, and an iPhone, which only opens
+   the share sheet straight after a tap, accepts Share. */
 (() => {
   "use strict";
 
@@ -57,9 +59,10 @@
   const pending = new Map();   // receipt_no -> Promise<File>
   const KEEP = 12;             // History can open many receipts; keep only the latest few in memory
 
-  function prepare(r) {
-    const no = r && r.receipt_no;
-    if (!fileShare || !no || ready.has(no) || pending.has(no)) return;
+  // Fetch a receipt's PDF once; a second call while it is on its way waits for the same one
+  function fetchPdf(no) {
+    if (ready.has(no)) return Promise.resolve(ready.get(no));
+    if (pending.has(no)) return pending.get(no);
     const job = fetch(pdfPath(no))
       .then((response) => {
         if (!response.ok) throw new Error(`The PDF answered ${response.status}`);
@@ -72,8 +75,14 @@
         return file;
       })
       .finally(() => pending.delete(no));
-    job.catch(() => {});   // a failed fetch is handled when Share is tapped
     pending.set(no, job);
+    return job;
+  }
+
+  // Start fetching in the background. Every device, because Download uses it too.
+  function prepare(r) {
+    if (!r || !r.receipt_no) return;
+    fetchPdf(r.receipt_no).catch(() => {});   // a failed fetch is handled when Share or Download is tapped
   }
 
   // ---------- Copy, with a fallback for plain http where the clipboard API is missing ----------
@@ -149,10 +158,9 @@
       let file = ready.get(no);
       let waited = false;
       if (!file) {
-        prepare(receipt);
         button.setAttribute("aria-busy", "true");
         try {
-          file = await pending.get(no);
+          file = await fetchPdf(no);
         } catch {
           file = null;
         }
@@ -222,6 +230,76 @@
     };
   }
 
+  // ---------- Download: answers the tap at once, and one tap is one file ----------
+  function saveFile(file) {
+    const url = URL.createObjectURL(file);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = file.name;
+    a.hidden = true;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);   // the browser has the file long before this
+  }
+
+  // "done" keeps no icon here: the drawn tick (.dl-tick) takes its place
+  const DL_ICONS = { idle: "#i-download", busy: "#i-orbit", error: "#i-alert" };
+
+  function attachDownload(link) {
+    let receipt = null;
+    let doneTimer = 0;
+    const icon = link.querySelector("use");
+
+    function setState(state) {
+      link.dataset.dl = state;
+      if (DL_ICONS[state]) icon.setAttribute("href", DL_ICONS[state]);
+      if (state === "busy") link.setAttribute("aria-busy", "true");
+      else link.removeAttribute("aria-busy");
+    }
+
+    link.addEventListener("click", async (event) => {
+      // Ctrl/Cmd-click, middle-click: the browser's own "open in new tab" still works
+      if (!receipt || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      // While it is preparing, and for a moment after saving, more taps do nothing,
+      // so an impatient double tap never saves the file twice
+      if (link.dataset.dl === "busy" || link.dataset.dl === "done") return;
+      const no = receipt.receipt_no;
+      let file = ready.get(no);
+      if (!file) {
+        setState("busy");
+        announce(`Preparing ${no}.pdf`);
+        try {
+          file = await fetchPdf(no);
+        } catch {
+          file = null;
+        }
+        if (!receipt || receipt.receipt_no !== no) return;   // another receipt was opened meanwhile
+        if (!file) {
+          setState("error");
+          announce("The PDF couldn't be fetched. Check the connection and tap Try again.");
+          return;
+        }
+      }
+      saveFile(file);
+      setState("done");
+      announce(`Downloaded ${no}.pdf`);
+      clearTimeout(doneTimer);
+      doneTimer = setTimeout(() => { if (link.dataset.dl === "done") setState("idle"); }, 2200);
+    });
+
+    return {
+      set(r) {
+        receipt = r;
+        clearTimeout(doneTimer);
+        setState("idle");
+        link.href = pdfPath(r.receipt_no);   // the plain link, for no JavaScript and new tabs
+        link.setAttribute("download", `${r.receipt_no}.pdf`);
+      },
+    };
+  }
+
   // Which button leads: Share on phones and tablets that can send the file,
   // Download everywhere else (a computer usually wants the file saved).
   function rank(shareButton, downloadLink) {
@@ -233,5 +311,5 @@
     return shareFirst;
   }
 
-  window.NaloShare = { attach, rank, prepare, shareFirst: fileShare && touch, canSendFile: fileShare };
+  window.NaloShare = { attach, attachDownload, rank, prepare, shareFirst: fileShare && touch, canSendFile: fileShare };
 })();

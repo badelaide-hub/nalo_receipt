@@ -19,7 +19,7 @@
 <body class="app-page form-page" data-base-url="{{ base_url }}">
   {% include "partials/icons.html" %}
 
-  <div class="page-field nalo-field" aria-hidden="true"></div>
+  {% include "partials/field.html" %}
 
   {% set current = "new" %}{% include "partials/topbar.html" %}
 
@@ -116,9 +116,7 @@
           <h2 id="result-title">Receipt <span class="tnum" data-result="number"></span> saved</h2>
           <p class="result-text" data-result="summary"></p>
           <div class="result-actions">
-            <a class="btn btn-primary" id="download" href="#" download>
-              <svg aria-hidden="true"><use href="#i-download"/></svg>Download PDF
-            </a>
+            {% with id = "download" %}{% include "partials/download_button.html" %}{% endwith %}
             <button class="btn btn-ghost btn-share" id="share" type="button" aria-expanded="false" aria-controls="share-options">
               <svg aria-hidden="true"><use href="#i-share"/></svg><span>Share</span>
             </button>
@@ -208,9 +206,7 @@
             <button class="btn btn-ghost btn-share" id="share-sheet" type="button" aria-expanded="false" aria-controls="share-options-sheet">
               <svg aria-hidden="true"><use href="#i-share"/></svg><span>Share</span>
             </button>
-            <a class="btn btn-primary" id="download-sheet" href="#" download>
-              <svg aria-hidden="true"><use href="#i-download"/></svg>Download
-            </a>
+            {% with id = "download-sheet", short = true %}{% include "partials/download_button.html" %}{% endwith %}
           </div>
           {% with id = "share-options-sheet" %}{% include "partials/share_options.html" %}{% endwith %}
           <button class="btn-text preview-another" id="create-another-sheet" type="button">

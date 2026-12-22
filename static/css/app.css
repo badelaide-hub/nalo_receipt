@@ -4,8 +4,16 @@
    app pages only (Adelaide's verify page has its own shell). */
 
 /* Keep the scrollbar's space even when the page is short (after signing), so the
-   panel doesn't jump sideways when the scrollbar comes and goes. */
-html { scrollbar-gutter: stable; }
+   panel doesn't jump sideways when the scrollbar comes and goes.
+   The colour field (fixed, below) stops where that space begins, and the space
+   takes only the page's flat base colour (a blend can't reach it). So the base is
+   #7475ED, the average of the field along its right edge, instead of plain blue,
+   and the scrollbar is a soft white thumb on it rather than the grey system one. */
+html {
+  scrollbar-gutter: stable;
+  background-color: #7475ED;
+  scrollbar-color: rgba(255, 255, 255, 0.6) #7475ED;
+}
 
 /* The page colour under the field is Nalo blue, not white, so the bounce at the
    top or bottom of a scroll (iPhone, Mac) shows blue instead of a white gap */
@@ -20,10 +28,62 @@ html { scrollbar-gutter: stable; }
 /* The colour field fills the whole window and stays put while the page scrolls
    over it, at every size: however long the page (History, the form on a phone),
    the colour never runs out into a white band. Only the white panel scrolls.
-   Fixed and painted once, so scrolling doesn't repaint it on a cheap phone. */
+
+   Three quiet touches on top of Nalo's colour (templates/partials/field.html):
+   - the grain: fine specks, like printed paper, so the colour looks rich and
+     shows no stripes on cheap screens
+   - the glow: the chosen category's colour warms the lower left (form page)
+   - the wave: one ring of light from the receipt when NALO signs it
+   Nothing moves on its own, so it costs nothing while the page sits open. */
 .page-field {
   position: fixed;
   inset: 0;
+  overflow: hidden;
+}
+.page-field > div {
+  position: absolute;
+  inset: 0;
+}
+
+/* The category glow: form.js sets --glow while it is faded out, then fades it
+   in, so the colour never animates (that would redraw it every frame) */
+.field-glow {
+  --glow: transparent;
+  background-image: radial-gradient(72% 68% at 12% 86%, var(--glow), transparent 100%);
+  opacity: 0;
+  transition: opacity 420ms ease;
+}
+.field-glow.is-on { opacity: 0.62; }
+
+/* The wave: when the seal closes, one ring of light starts at the receipt and
+   grows out past the panel's edges, like a ripple from the signature.
+   form.js makes this layer a square centred on the receipt, just big enough to
+   reach the farthest corner of the window, so the ring never meets the layer's
+   own edge. It only shrinks (scale 0.15 up to 1, never past 1), so the phone
+   draws it once and then just resizes it. */
+.page-field > .field-wave {
+  inset: auto;
+  background-image: radial-gradient(circle closest-side,
+    rgba(255, 255, 255, 0) 68%, rgba(255, 255, 255, 0.16) 78%,
+    rgba(255, 255, 255, 0.7) 87%, rgba(255, 255, 255, 0.16) 94%, rgba(255, 255, 255, 0) 100%);
+  opacity: 0;
+}
+.field-wave.is-going { animation: field-wave 1100ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+@keyframes field-wave {
+  0%   { opacity: 0; transform: scale(0.15); }
+  12%  { opacity: 1; }
+  60%  { opacity: 0.85; }
+  100% { opacity: 0; transform: scale(1); }
+}
+
+.field-grain {
+  background: url("/static/img/grain.png") 0 0 / 160px 160px repeat;
+  opacity: 0.45;
+}
+
+/* Reduce motion: no wave; the glow still fades, because a fade is not movement */
+@media (prefers-reduced-motion: reduce) {
+  .page-field > .field-wave { display: none; }
 }
 
 /* The white work area. form.css makes it two columns for the form and receipt;
@@ -128,6 +188,37 @@ html { scrollbar-gutter: stable; }
   stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+/* Download (partials/download_button.html, share.js). All four labels sit in one
+   grid cell and only the current one is visible, so the button keeps the width
+   of its longest label and the button beside it never moves. */
+.dl-labels { display: grid; }
+.dl-labels > span { grid-area: 1 / 1; visibility: hidden; }
+.btn-download[data-dl="idle"] [data-dl-label="idle"],
+.btn-download[data-dl="busy"] [data-dl-label="busy"],
+.btn-download[data-dl="done"] [data-dl-label="done"],
+.btn-download[data-dl="error"] [data-dl-label="error"] { visibility: visible; }
+.btn-download[data-dl="busy"] { cursor: progress; }
+/* Preparing: the logo's orange arc and dot go round, one turn every 0.8s */
+.btn-download[data-dl="busy"] .dl-icon { animation: dl-orbit 800ms linear infinite; }
+@keyframes dl-orbit { to { transform: rotate(360deg); } }
+/* Downloaded: a thick white tick draws itself in a quarter of a second
+   (stroke-dashoffset repaints only this 18px icon, for 260ms) */
+.btn-download .dl-tick {
+  display: none;
+  fill: none; stroke: currentColor; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round;
+}
+.btn-download[data-dl="done"] .dl-icon { display: none; }
+.btn-download[data-dl="done"] .dl-tick { display: block; }
+.btn-download[data-dl="done"] .dl-tick path {
+  stroke-dasharray: 1;
+  animation: dl-tick 260ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+@keyframes dl-tick { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .btn-download[data-dl="busy"] .dl-icon,
+  .btn-download[data-dl="done"] .dl-tick path { animation: none; }
 }
 
 /* The signature line under a receipt: checking, valid, invalid, unknown */

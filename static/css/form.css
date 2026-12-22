@@ -63,6 +63,8 @@
   line-height: 1.4;
 }
 .field-hint { color: var(--ink-faint); }
+/* A letter was typed in the amount: the hint says "Numbers only" for a moment */
+.field-hint.is-nudged { color: var(--ink); }
 .field-error { color: var(--invalid); font-weight: 500; }
 .field-error:empty { display: none; }
 .field.has-error .field-hint { display: none; }
