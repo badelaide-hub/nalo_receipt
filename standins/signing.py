@@ -37,10 +37,15 @@ _public_key = _private_key.public_key()
 
 
 def next_receipt_no() -> str:
+    # One more than the highest number saved, not the count of rows, so a
+    # deleted receipt can never make a number come round twice.
     # receipts.py holds a lock from here until the receipt is saved.
     with database.get_conn() as conn:
-        count = conn.execute("SELECT COUNT(*) FROM receipts").fetchone()[0]
-    return f"NALO-{count + 1:04d}"
+        highest = conn.execute(
+            "SELECT MAX(CAST(SUBSTR(receipt_no, 6) AS INTEGER)) FROM receipts "
+            "WHERE receipt_no GLOB 'NALO-[0-9]*'"
+        ).fetchone()[0]
+    return f"NALO-{(highest or 0) + 1:04d}"
 
 
 def _as_text(data: dict) -> bytes:
