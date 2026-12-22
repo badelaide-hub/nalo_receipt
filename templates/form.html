@@ -2,51 +2,26 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Create a receipt – NALO Receipts</title>
-  <meta name="theme-color" content="#3172F4">
+{% include "partials/app_head.html" %}
   <link rel="preload" href="/static/fonts/Geist-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/static/fonts/Geist-ExtraBold.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/static/css/base.css">
-  <link rel="stylesheet" href="/static/css/receipt.css">
-  <link rel="stylesheet" href="/static/css/seal.css">
-  <link rel="stylesheet" href="/static/css/form.css">
-  <script src="/static/js/seal.js" defer></script>
-  <script src="/static/js/form.js" defer></script>
+  <link rel="stylesheet" href="{{ asset('css/base.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/app.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/receipt.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/seal.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/form.css') }}">
+  <script src="{{ asset('js/seal.js') }}" defer></script>
+  <script src="{{ asset('js/share.js') }}" defer></script>
+  <script src="{{ asset('js/form.js') }}" defer></script>
 </head>
-<body class="form-page">
-  {# Line icons, drawn once and reused with <use href="#i-..."> #}
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
-    <defs>
-      <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20c.6-3.6 3.6-5.5 7.5-5.5s6.9 1.9 7.5 5.5"/></symbol>
-      <symbol id="i-text" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></symbol>
-      <symbol id="i-sms" viewBox="0 0 24 24"><path d="M5 4.5h14a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 3.5V16.5H5A1.5 1.5 0 0 1 3.5 15V6A1.5 1.5 0 0 1 5 4.5z"/><path d="M8 10.5h8"/></symbol>
-      <symbol id="i-email" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/></symbol>
-      <symbol id="i-ussd" viewBox="0 0 24 24"><path d="M5 9h14M5 15h14M10 4 8.5 20M15.5 4 14 20"/></symbol>
-      <symbol id="i-airtime" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18h2"/></symbol>
-      <symbol id="i-voice" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></symbol>
-      <symbol id="i-payments" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3 10h18M7 14.5h3"/></symbol>
-      <symbol id="i-reseller" viewBox="0 0 24 24"><path d="M4.5 4h15L21 9.5a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z"/><path d="M4.5 12.4V20h15v-7.6M10 20v-4.5h4V20"/></symbol>
-      <symbol id="i-other" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18" cy="12" r="1.2"/></symbol>
-      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
-      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 4.5 5-4.5M5 20h14"/></symbol>
-      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 19.5 6v5.6c0 4.4-3.1 7.9-7.5 9.4-4.4-1.5-7.5-5-7.5-9.4V6z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/></symbol>
-      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
-      <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.5"/></symbol>
-      <symbol id="i-offline" viewBox="0 0 24 24"><path d="M2.5 8.5a14 14 0 0 1 4.2-2.6M9.8 5.2A14 14 0 0 1 21.5 8.5M5.5 12a9.5 9.5 0 0 1 3.4-2M13.4 9.6a9.5 9.5 0 0 1 5.1 2.4M8.7 15.6a4.6 4.6 0 0 1 6.6 0M12 19.5v.01M3 3l18 18"/></symbol>
-      <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
-    </defs>
-  </svg>
+<body class="app-page form-page" data-base-url="{{ base_url }}">
+  {% include "partials/icons.html" %}
 
   <div class="page-field nalo-field" aria-hidden="true"></div>
 
-  <header class="topbar">
-    <div class="brand-pill">
-      <div class="brand-logo" role="img" aria-label="NALO Solutions"></div>
-      <span class="brand-divider" aria-hidden="true"></span>
-      <span class="brand-name">Receipts</span>
-    </div>
-  </header>
+  {% set current = "new" %}{% include "partials/topbar.html" %}
 
   <main class="workspace">
     <div class="panel" data-category="none">
@@ -61,7 +36,7 @@
               <label for="name">Received from</label>
               <div class="input">
                 <svg aria-hidden="true"><use href="#i-user"/></svg>
-                <input id="name" name="name" type="text" autocomplete="name" spellcheck="false"
+                <input id="name" name="name" type="text" autocomplete="off" spellcheck="false" enterkeyhint="next"
                        placeholder="Full name, like Ama Mensah" aria-describedby="name-error">
               </div>
               <p class="field-error" id="name-error" aria-live="polite"></p>
@@ -71,7 +46,7 @@
               <label for="amount">Amount</label>
               <div class="input input-amount">
                 <span class="currency-tag" aria-hidden="true">GHS</span>
-                <input id="amount" name="amount" type="text" inputmode="decimal" autocomplete="off"
+                <input id="amount" name="amount" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next"
                        placeholder="0.00" aria-describedby="amount-hint amount-error">
               </div>
               <p class="field-hint" id="amount-hint">In Ghana cedis. Commas are fine, like 1,200.50</p>
@@ -99,7 +74,7 @@
                 <label for="category-other">Type the category</label>
                 <div class="input">
                   <svg aria-hidden="true"><use href="#i-text"/></svg>
-                  <input id="category-other" name="category_other" type="text" autocomplete="off"
+                  <input id="category-other" name="category_other" type="text" autocomplete="off" enterkeyhint="next"
                          placeholder="For example: Training" aria-describedby="category-error">
                 </div>
               </div>
@@ -144,14 +119,20 @@
             <a class="btn btn-primary" id="download" href="#" download>
               <svg aria-hidden="true"><use href="#i-download"/></svg>Download PDF
             </a>
-            <a class="btn btn-ghost" id="check-link" href="#" target="_blank" rel="noopener">
+            <button class="btn btn-ghost btn-share" id="share" type="button" aria-expanded="false" aria-controls="share-options">
+              <svg aria-hidden="true"><use href="#i-share"/></svg><span>Share</span>
+            </button>
+          </div>
+          {% with id = "share-options" %}{% include "partials/share_options.html" %}{% endwith %}
+          <p class="result-proof" id="result-proof" data-proof data-state="checking" aria-live="polite">Checking the signature…</p>
+          <div class="result-links">
+            <button class="btn-text" id="create-another" type="button">
+              <svg aria-hidden="true"><use href="#i-plus"/></svg>Create another
+            </button>
+            <a class="btn-text" id="check-link" href="#" target="_blank" rel="noopener">
               <svg aria-hidden="true"><use href="#i-shield"/></svg>Check it like a customer
             </a>
           </div>
-          <p class="result-proof" id="result-proof" data-proof data-state="checking" aria-live="polite">Checking the signature…</p>
-          <button class="btn-text" id="create-another" type="button">
-            <svg aria-hidden="true"><use href="#i-plus"/></svg>Create another
-          </button>
         </section>
       </section>
 
@@ -213,12 +194,7 @@
                       </figure>
                     </section>
                   </div>
-                  <footer class="receipt-foot">
-                    <p><strong>NALO Solutions Limited</strong><br>
-                      Hse No. 1, Seventh Road, SSNIT Flats<br>
-                      Dansoman, Accra</p>
-                    <p class="contact">(+233) 302-311-489<br>info@nalosolutions.com</p>
-                  </footer>
+                  {% include "partials/receipt_foot.html" %}
                 </article>
               </div>
             </div>
@@ -229,13 +205,31 @@
         <div class="preview-actions" id="preview-actions" hidden>
           <p class="result-proof" data-proof data-state="checking" aria-live="polite">Checking the signature…</p>
           <div class="preview-buttons">
+            <button class="btn btn-ghost btn-share" id="share-sheet" type="button" aria-expanded="false" aria-controls="share-options-sheet">
+              <svg aria-hidden="true"><use href="#i-share"/></svg><span>Share</span>
+            </button>
             <a class="btn btn-primary" id="download-sheet" href="#" download>
-              <svg aria-hidden="true"><use href="#i-download"/></svg>Download PDF
+              <svg aria-hidden="true"><use href="#i-download"/></svg>Download
             </a>
-            <button class="btn btn-ghost" id="create-another-sheet" type="button">Create another</button>
           </div>
+          {% with id = "share-options-sheet" %}{% include "partials/share_options.html" %}{% endwith %}
+          <button class="btn-text preview-another" id="create-another-sheet" type="button">
+            <svg aria-hidden="true"><use href="#i-plus"/></svg>Create another
+          </button>
         </div>
       </section>
+
+      {#- Phone only: the receipt as a small floating pill, so the form gets the whole
+          screen. It waits off screen until a name or amount is typed, steps aside
+          while the keyboard is up, and opens the full receipt when tapped. -#}
+      <button class="preview-pill is-waiting" id="preview-pill" type="button" aria-controls="preview" aria-expanded="false">
+        <span class="pill-thumb" aria-hidden="true"><span class="pill-band"></span><span class="pill-lines"></span><span class="pill-seal"></span></span>
+        <span class="pill-text">
+          <span class="pill-title" id="pill-title">Receipt preview</span>
+          <span class="pill-sum tnum" id="pill-sum">GHS 0.00</span>
+        </span>
+        <span class="pill-open" aria-hidden="true"><svg><use href="#i-chevron"/></svg></span>
+      </button>
     </div>
   </main>
 

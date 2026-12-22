@@ -26,6 +26,7 @@
   const banner = $("#banner");
   const result = $("#result");
   const toggle = $("#preview-toggle");
+  const pill = $("#preview-pill");
   const sheetTitle = $("#preview-title");
   const backdrop = $("#sheet-backdrop");
   const compose = $(".compose");
@@ -41,6 +42,13 @@
   const categoryInputs = Array.from(form.querySelectorAll('input[name="category"]'));
   const otherField = $("#other-field");
   const otherInput = $("#category-other");
+
+  // Share buttons (share.js): the phone's own share sheet with the PDF in it
+  const shares = [
+    NaloShare.attach($("#share"), $("#share-options")),
+    NaloShare.attach($("#share-sheet"), $("#share-options-sheet")),
+  ];
+  const actionPairs = [[$("#share"), $("#download")], [$("#share-sheet"), $("#download-sheet")]];
 
   let sending = false;     // stops a second click making a second receipt
   let run = null;          // the current signing animation
@@ -190,6 +198,7 @@
     out("amount").parentElement.dataset.size = shown.length > 12 ? "s" : shown.length > 10 ? "m" : "l";   // same steps as the PDF
     setText(out("words"), amount.pesewas ? amountInWords(amount.pesewas) : "", "The amount in words");
     $("#preview-sum").textContent = `GHS ${shown || "0.00"}`;   // no line break inside an amount
+    fillPill();
 
     const category = selectedCategory();
     otherField.hidden = !otherChosen();
@@ -273,17 +282,42 @@
 
   const phone = window.matchMedia("(max-width: 899px)");
 
+  // The sheet's title, and the pill's: "Receipt preview", "Making it happen…", "Receipt NALO-0001".
+  // While a receipt is being signed or is signed, the pill shows its number instead of the name.
+  let titleFixed = false;
+  function setTitle(text) {
+    sheetTitle.textContent = text;
+    titleFixed = text !== "Receipt preview";
+    fillPill();
+  }
+
+  // The pill is a tiny receipt. Its bold line is the amount, or the name until
+  // there is an amount; the small line is the name, or the receipt number once
+  // NALO is signing it. On a phone it waits off screen until there is something
+  // to show, so an empty form has the whole screen.
+  function fillPill() {
+    const name = inputs.name.value.trim();
+    const pesewas = parseAmount(inputs.amount.value).pesewas;
+    const sum = pesewas ? `GHS ${formatPesewas(pesewas)}` : name;
+    $("#pill-title").textContent = titleFixed ? sheetTitle.textContent : pesewas && name ? name : "Receipt preview";
+    setText($("#pill-sum"), sum, "Fills in as you type");
+    pill.classList.toggle("is-waiting", !(titleFixed || name || pesewas));
+  }
+
   function setSheet(open) {
     if (!phone.matches) open = false;
-    const focusWasBehind = compose.contains(document.activeElement);
+    const focusInSheet = preview.contains(document.activeElement);
     preview.classList.toggle("is-open", open);
     toggle.setAttribute("aria-expanded", String(open));
+    pill.setAttribute("aria-expanded", String(open));
     backdrop.hidden = !open;
     // While the sheet covers the page, only the sheet can be used, by keyboard
-    // and screen reader too. Focus moves into the sheet instead of getting lost.
+    // and screen reader too. Focus moves into the sheet instead of getting lost,
+    // and back to the pill when the sheet closes.
     compose.inert = open;
     topbar.inert = open;
-    if (open && focusWasBehind) toggle.focus({ preventScroll: true });
+    if (open && !focusInSheet) toggle.focus({ preventScroll: true });
+    if (!open && focusInSheet && phone.matches) pill.focus({ preventScroll: true });
   }
 
   // Tap the bar to open or close it, or drag it with a finger. A quick flick is
@@ -301,7 +335,7 @@
     if (!drag.moved) {
       if (Math.abs(dy) < 8) return;
       drag.moved = true;
-      drag.closed = preview.offsetHeight - 96;   // measured once per drag; the same 96px peek as the CSS
+      drag.closed = preview.offsetHeight;   // measured once per drag: closed is fully below the screen
       try { toggle.setPointerCapture(event.pointerId); } catch (error) { /* pointer already gone */ }
       preview.classList.add("is-dragging");
     }
@@ -330,10 +364,24 @@
     setSheet(!preview.classList.contains("is-open"));
   });
   backdrop.addEventListener("click", () => setSheet(false));
+  pill.addEventListener("click", () => setSheet(true));
+
+  // On a touch screen the pill steps aside while the keyboard is up, so the
+  // fields get the whole screen; it comes back, with the new amount, when they finish.
+  const touchScreen = window.matchMedia("(pointer: coarse)");
+  const typesText = (el) => !!el && el.matches && el.matches('input:not([type="radio"]):not([type="checkbox"]), textarea');
+  form.addEventListener("focusin", (event) => {
+    if (touchScreen.matches && typesText(event.target)) document.body.classList.add("is-typing");
+  });
+  form.addEventListener("focusout", () => {
+    // Moving from one box to the next keeps the keyboard up: wait a moment before deciding
+    setTimeout(() => {
+      if (!typesText(document.activeElement)) document.body.classList.remove("is-typing");
+    }, 150);
+  });
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && preview.classList.contains("is-open")) {
       setSheet(false);
-      toggle.focus();
     }
   });
   phone.addEventListener("change", () => { setSheet(false); fitPaper(); });
@@ -346,7 +394,7 @@
     generate.disabled = on;
     generate.setAttribute("aria-busy", String(on));
     generateLabel.textContent = on ? "Making it happen…" : "Generate receipt";
-    if (on) sheetTitle.textContent = "Making it happen…";   // on phones the button is behind the sheet
+    if (on) setTitle("Making it happen…");   // on phones the button is behind the sheet
     for (const el of [...Object.values(inputs), ...categoryInputs, otherInput]) el.readOnly = on;
     categoryInputs.forEach((input) => { input.disabled = on && !input.checked; });
   }
@@ -383,11 +431,15 @@
       link.setAttribute("download", `${no}.pdf`);
     }
     $("#check-link").href = `/check/${encodeURIComponent(no)}`;
+    // Share gets the receipt now and starts fetching the PDF in the background,
+    // so it is ready by the time anyone taps Share.
+    const shared = { receipt_no: no, name: inputs.name.value.trim(), amount: amountText };
+    for (const share of shares) share.set(shared);
     $("#preview-actions").hidden = false;
-    sheetTitle.textContent = `Receipt ${no}`;
+    setTitle(`Receipt ${no}`);
     setProof(no, "checking", "Checking the signature…");
     announcer.textContent = `Receipt ${no} created.`;
-    if (phone.matches) $("#download-sheet").focus({ preventScroll: true });
+    if (phone.matches) $(NaloShare.shareFirst ? "#share-sheet" : "#download-sheet").focus({ preventScroll: true });
     else result.focus();
   }
 
@@ -406,10 +458,14 @@
       proof.dataset.state = state;
       proof.textContent = text;
     }
-    // A receipt that failed its check should not look like the obvious next step.
-    for (const link of [$("#download"), $("#download-sheet")]) {
-      link.classList.toggle("btn-primary", state !== "invalid");
-      link.classList.toggle("btn-ghost", state === "invalid");
+    // Share leads on phones, Download on computers. A receipt that failed its
+    // check should not look like the obvious next step, so then neither leads.
+    for (const [shareButton, link] of actionPairs) {
+      if (state === "invalid") {
+        for (const el of [shareButton, link]) { el.classList.remove("btn-primary"); el.classList.add("btn-ghost"); }
+      } else {
+        NaloShare.rank(shareButton, link);
+      }
     }
   }
 
@@ -427,12 +483,14 @@
     out("date").textContent = todayISO();
     out("stamp-date").textContent = stampDate(todayISO());
     receipt.classList.remove("is-paid");
+    pill.classList.remove("is-signed");
     out("qr-slot").hidden = false;
     if (out("qr")) out("qr").remove();
     $("#preview-actions").hidden = true;
+    for (const share of shares) share.clear();
     result.hidden = true;
     composeForm.hidden = false;
-    sheetTitle.textContent = "Receipt preview";
+    setTitle("Receipt preview");
     setSheet(false);
     updatePreview();
     inputs.name.focus();
@@ -529,7 +587,11 @@
     const no = created.receipt_no;
     if (verified && verified.valid === true) {
       // The PAID stamp goes on only now, in the same moment the seal closes
-      await run.finish("signed", () => { showSigned(created, verified); receipt.classList.add("is-paid"); });
+      await run.finish("signed", () => {
+        showSigned(created, verified);
+        receipt.classList.add("is-paid");
+        pill.classList.add("is-signed");
+      });
       setProof(no, "valid", "Signature checked: this receipt is genuine.");
     } else if (verified && verified.valid === false) {
       await run.finish("broken", () => showSigned(created, verified));
@@ -545,7 +607,7 @@
   function sendFailed() {
     run.stop();
     setSending(false);
-    sheetTitle.textContent = "Receipt preview";
+    setTitle("Receipt preview");
     setSheet(false);
   }
 
@@ -600,6 +662,31 @@
     if (sending || (!composeForm.hidden && typed)) {
       event.preventDefault();
       event.returnValue = "";
+    }
+  });
+
+  // Enter works like on a paper form: it moves to the next box that still needs
+  // something (the phone keyboard's key says "next"), and only sends once all is
+  // filled in. Cmd+Enter (Ctrl+Enter on Windows) sends from anywhere, even the reason box.
+  const fieldOf = (el) => el === inputs.name ? "name" : el === inputs.amount ? "amount"
+    : (el === otherInput || categoryInputs.includes(el)) ? "category" : null;
+  form.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || event.isComposing || sending) return;
+    if (event.metaKey || event.ctrlKey) {
+      event.preventDefault();
+      if (form.requestSubmit) form.requestSubmit(generate); else generate.click();
+      return;
+    }
+    const current = fieldOf(event.target);
+    if (!current) return;   // the reason box keeps Enter for a new line
+    const next = ["name", "amount", "category", "reason"].find((name) => checks[name]());
+    if (!next) return;      // everything is filled in: Enter sends
+    event.preventDefault();
+    if (next === current) {
+      touched.add(current);
+      checkField(current);
+    } else {
+      focusField(next);
     }
   });
 

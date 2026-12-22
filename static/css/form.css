@@ -1,57 +1,6 @@
 /* Form page: the colour field behind, the white panel in front, the form on one
    side and the live receipt on the other. Phone: form first, receipt peeking
-   from the bottom. */
-
-/* Keep the scrollbar's space even when the page is short (after signing), so the
-   panel doesn't jump sideways when the scrollbar comes and goes. */
-html { scrollbar-gutter: stable; }
-
-.form-page {
-  position: relative;
-  min-height: 100vh;
-  min-height: 100dvh;
-  background: var(--page);
-  overflow-x: hidden;
-}
-
-/* Colour field behind the top of the page, ending on Nalo's slanted edge */
-.page-field {
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: min(86vh, 760px);
-  clip-path: polygon(0 0, 100% 0, 100% 77%, 0 96%);
-}
-
-/* Top bar: everything sits on a white pill, never on the colour itself */
-.topbar {
-  position: relative;
-  max-width: 1240px;
-  margin: 0 auto;
-  padding: 16px clamp(12px, 3vw, 32px) 14px;
-}
-.brand-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 14px;
-  height: 48px;
-  padding: 0 20px 0 18px;
-  border-radius: var(--r-pill);
-  background: var(--white);
-}
-.brand-logo {
-  width: 92px;
-  height: 26px;
-  background: url("../img/nalo-logo.svg") left center / contain no-repeat;
-}
-.brand-divider { width: 1px; height: 20px; background: var(--line); }
-.brand-name { font-size: var(--text-md); font-weight: 600; }
-
-.workspace {
-  position: relative;
-  max-width: 1240px;
-  margin: 0 auto;
-  padding: 0 clamp(12px, 3vw, 32px) 56px;
-}
+   from the bottom. The page shell (colour field, top bar) is in app.css. */
 
 /* The white panel */
 .panel {
@@ -318,38 +267,10 @@ html { scrollbar-gutter: stable; }
 }
 .result-text { margin-top: 10px; max-width: 46ch; color: var(--ink-soft); overflow-wrap: anywhere; }
 .result-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
-.result-proof {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 22px;
-  padding: 12px 14px;
-  border-radius: var(--r-input);
-  background: #F3F4F6;
-  color: var(--ink-soft);
-  font-size: var(--text-sm);
-}
-.result-proof::before {
-  content: "";
-  flex: none;
-  width: 18px;
-  height: 18px;
-  background: currentColor;
-  -webkit-mask: var(--proof-icon) center / contain no-repeat;
-  mask: var(--proof-icon) center / contain no-repeat;
-}
-.result-proof[data-state="checking"] { --proof-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='M12 7.5V12l3 2'/%3E%3C/svg%3E"); }
-.result-proof[data-state="valid"] {
-  --proof-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3 19.5 6v5.6c0 4.4-3.1 7.9-7.5 9.4-4.4-1.5-7.5-5-7.5-9.4V6z'/%3E%3Cpath d='m8.8 12 2.2 2.2 4.2-4.4'/%3E%3C/svg%3E");
-  background: var(--valid-tint);
-  color: #14532D;
-}
-.result-proof[data-state="invalid"], .result-proof[data-state="unknown"] {
-  --proof-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7.5v5.5M12 16.5v.5'/%3E%3C/svg%3E");
-  background: var(--invalid-tint);
-  color: #7F1D1D;
-}
-.result-proof[data-state="unknown"] { background: #FEF3C7; color: #78350F; }
+/* Create another, then the customer check page: quieter than the two buttons */
+.result-links { display: flex; flex-wrap: wrap; gap: 4px 28px; margin-top: 18px; }
+.result-links .btn-text { margin-top: 0; text-decoration: none; }
+.result .share-options { max-width: 440px; }
 .btn-text {
   display: inline-flex;
   align-items: center;
@@ -445,13 +366,23 @@ html { scrollbar-gutter: stable; }
 
 .preview-actions { display: none; }
 .sheet-backdrop { display: none; }
+.preview-pill { display: none; }
+
+/* ---------- Computers: the panel fills the screen like an app window ---------- */
+@media (min-width: 900px) {
+  .compose { display: flex; flex-direction: column; }
+  /* After signing, the summary sits in the middle of its column, not stranded at the top */
+  .result:not([hidden]) { margin-block: auto; }
+  /* The receipt sits in the middle of its column when there is room */
+  .preview { display: flex; flex-direction: column; justify-content: center; }
+}
 
 /* ---------- Tablet and phone: form first, receipt peeking from the bottom ---------- */
 @media (max-width: 899px) {
-  html { scroll-padding-bottom: 112px; }   /* keep focused fields above the receipt sheet */
+  html { scroll-padding-bottom: 88px; }   /* keep focused fields above the receipt pill */
   .panel { display: block; overflow: visible; }
   .compose { padding-bottom: 32px; }
-  .workspace { padding-bottom: 120px; }
+  .workspace { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
 
   .preview {
     position: fixed;
@@ -463,13 +394,124 @@ html { scrollbar-gutter: stable; }
     padding: 0;
     border-radius: 22px 22px 0 0;
     box-shadow: 0 -12px 40px -12px rgba(18, 20, 23, 0.28);
-    transform: translateY(calc(100% - 96px));
-    transition: transform 360ms cubic-bezier(0.32, 0.72, 0, 1), background-color var(--medium) var(--ease-out);
+    /* Closed: fully below the screen (the pill stands in for it), and hidden once
+       it has slid away so nothing inside can be tabbed to */
+    transform: translateY(100%);
+    visibility: hidden;
+    transition: transform 360ms cubic-bezier(0.32, 0.72, 0, 1), visibility 0s linear 360ms,
+                background-color var(--medium) var(--ease-out);
     display: flex;
     flex-direction: column;
   }
-  .preview.is-open { transform: translateY(0); }
+  .preview.is-open {
+    transform: translateY(0);
+    visibility: visible;
+    transition: transform 360ms cubic-bezier(0.32, 0.72, 0, 1), visibility 0s, background-color var(--medium) var(--ease-out);
+  }
   .preview.is-dragging { transition: none; user-select: none; -webkit-user-select: none; }
+
+  /* The receipt pill: floats at the bottom, shows the amount as it is typed, and
+     opens the full receipt. It waits off screen on an empty form (is-waiting),
+     steps aside while the keyboard is up (is-typing), while the sheet is open
+     and while signing, and slides up when it has something to show. */
+  .preview-pill {
+    position: fixed;
+    z-index: 18;
+    left: 50%;
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 240px;
+    max-width: calc(100vw - 32px);
+    height: 58px;
+    padding: 0 9px 0 10px;
+    border: 0;
+    border-radius: var(--r-pill);
+    background: var(--dark);
+    color: #FAFAFA;
+    box-shadow: 0 12px 32px -10px rgba(18, 20, 23, 0.5), 0 2px 6px rgba(18, 20, 23, 0.18);
+    text-align: left;
+    cursor: pointer;
+    transform: translateX(-50%);
+    transition: transform 320ms var(--ease-out), opacity 200ms ease, visibility 0s;
+  }
+  .preview-pill:active { transform: translateX(-50%) scale(0.97); }
+  .preview-pill.is-waiting,
+  .is-typing .preview-pill,
+  .is-sending .preview-pill,
+  .preview.is-open ~ .preview-pill {
+    transform: translate(-50%, calc(100% + 28px));
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: transform 240ms var(--ease-out), opacity 160ms ease, visibility 0s linear 240ms;
+  }
+
+  /* A tiny receipt: white paper, the band in the chosen category's colour
+     (Nalo's colours until one is chosen), and the seal's orange dot once signed */
+  .pill-thumb {
+    position: relative;
+    flex: none;
+    width: 30px;
+    height: 38px;
+    border-radius: 6px;
+    background: var(--white);
+    overflow: hidden;
+  }
+  .pill-band {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 10px;
+    background: linear-gradient(90deg, #1DC7FB, #3172F4 45%, #A39DF3 75%, #FCB647);
+  }
+  .panel:not([data-category="none"]) .pill-band { background: var(--cat); }
+  .pill-lines {
+    position: absolute;
+    top: 16px;
+    left: 6px;
+    right: 6px;
+    height: 2px;
+    border-radius: 1px;
+    background: #CDD2DA;
+    box-shadow: 0 6px 0 #DDE1E7, 0 12px 0 #DDE1E7;
+  }
+  .pill-seal {
+    position: absolute;
+    right: 4px;
+    bottom: 4px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--orange);
+    opacity: 0;
+    transform: scale(0.4);
+    transition: transform 240ms var(--ease-out), opacity 160ms ease;
+  }
+  .preview-pill.is-signed .pill-seal { opacity: 1; transform: none; }
+  .pill-text { display: grid; flex: 1; min-width: 0; line-height: 1.2; }
+  .pill-title, .pill-sum { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pill-title { font-size: 12px; font-weight: 500; color: rgba(250, 250, 250, 0.72); }
+  .pill-sum { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+  .pill-sum.is-empty { font-size: 14px; font-weight: 500; letter-spacing: 0; }
+  .pill-open {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.12);
+  }
+  .pill-open svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
 
   .preview-head {
     display: flex;
@@ -519,8 +561,10 @@ html { scrollbar-gutter: stable; }
     border-top: 1px solid rgba(18, 20, 23, 0.08);
   }
   .preview-actions .result-proof { margin: 0; padding: 10px 12px; }
-  .preview-buttons { display: flex; gap: 8px; }
-  .preview-buttons .btn { flex: 1 1 auto; padding: 0 14px; white-space: nowrap; }
+  .preview-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .preview-buttons .btn { min-width: 0; padding: 0 14px; white-space: nowrap; }
+  .preview-actions .share-options { margin-top: 0; }
+  .preview-another { justify-self: center; margin-top: -2px; padding: 8px 12px; }
 
   /* The receipt in the sheet is laid out for a phone instead of being a shrunken
      A4 page (text was 5 to 7px). Same content and order as the PDF; the PDF
@@ -590,11 +634,17 @@ html { scrollbar-gutter: stable; }
   .receipt.is-preview .receipt-foot {
     position: static;
     flex-direction: column;
-    gap: 6px;
-    margin-top: 22px;
-    padding: 14px 20px 18px;
+    margin: 22px 20px 0;
+    padding: 14px 0 18px;
+    font-size: 13px;
   }
-  .receipt.is-preview .receipt-foot .contact { text-align: left; }
+  .receipt.is-preview .foot-name { font-size: 14px; }
+  .receipt.is-preview .foot-contact { margin: 12px 0 0; }
+  .receipt.is-preview .foot-contact li + li { margin-top: 8px; }
+  .receipt.is-preview .foot-contact li { padding-left: 24px; }
+  .receipt.is-preview .foot-contact svg { width: 14px; height: 14px; top: 3px; }
+  /* On a phone the number and email are things to tap: give them a finger-sized target */
+  .receipt.is-preview .foot-contact a { display: inline-block; padding: 2px 0; color: var(--blue); }
 
   .sheet-backdrop:not([hidden]) {
     display: block;
@@ -616,6 +666,8 @@ html { scrollbar-gutter: stable; }
 @media (prefers-reduced-motion: reduce) {
   .is-sending .orbit { animation: none; }
   .receipt.is-preview.is-paid .receipt-stamp { animation: none; }
+  .preview-pill, .pill-seal { transition: opacity 160ms ease, visibility 0s; }
+  .preview-pill.is-waiting, .is-typing .preview-pill, .is-sending .preview-pill, .preview.is-open ~ .preview-pill { transform: translateX(-50%); }
 }
 
 /* Keep "NALO-0001" on one line in headings */
