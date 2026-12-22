@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+{#- "Waiting for the internet". The service worker (sw.js) shows this in place of
+    any page opened with no connection, so the address bar still shows that page
+    (/, /history, /check/NALO-0012). Once connected, the page reloads and that page
+    opens. Nothing here pretends to work without the internet: receipts are only
+    made, found and checked live on NALO's server. -#}
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Waiting for the internet – NALO Receipts</title>
+  {% include "partials/app_head.html" %}
+  <link rel="preload" href="/static/fonts/Geist-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/fonts/Geist-ExtraBold.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{ asset('css/base.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/app.css') }}">
+</head>
+<body class="app-page reconnect-page">
+  {% include "partials/icons.html" %}
+  {% include "partials/field.html" %}
+  {% set bare = true %}{% include "partials/topbar.html" %}
+
+  <main class="workspace">
+    <section class="panel reconnect-panel" aria-labelledby="reconnect-title" aria-describedby="reconnect-text">
+      <span class="reconnect-orbit" aria-hidden="true"></span>
+      <h1 id="reconnect-title">Waiting for the internet</h1>
+      <p class="reconnect-text" id="reconnect-text">NALO Receipts makes and finds receipts live on NALO’s server, so it needs the internet. This page opens by itself as soon as you’re connected.</p>
+      <button class="btn btn-primary" id="reconnect-now" type="button">Try now</button>
+      <p class="visually-hidden" id="reconnect-live" aria-live="polite"></p>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      var text = document.getElementById("reconnect-text");
+      var live = document.getElementById("reconnect-live");
+      var button = document.getElementById("reconnect-now");
+      // Word it for what they were opening
+      var check = location.pathname.match(/^\/check\/(NALO-\d+)/);
+      if (check) {
+        text.textContent = "Checking receipt " + check[1] + " is done live by NALO’s server, so it needs the internet. "
+          + "The check starts by itself as soon as you’re connected.";
+      } else if (location.pathname === "/history") {
+        text.textContent = "History comes live from NALO’s server, so it needs the internet. "
+          + "It opens by itself as soon as you’re connected.";
+      }
+
+      // Ask the server, not the phone: Wi-Fi with no internet still says "online"
+      var trying = false;
+      function attempt(fromButton) {
+        if (trying) return;
+        trying = true;
+        if (fromButton) { button.disabled = true; button.textContent = "Trying…"; }
+        fetch("/favicon.ico", { cache: "no-store" })
+          .then(function (response) {
+            if (!response.ok) throw new Error("no answer");
+            live.textContent = "Connected. Opening…";
+            location.reload();
+          })
+          .catch(function () {
+            trying = false;
+            if (fromButton) {
+              button.disabled = false;
+              button.textContent = "Try now";
+              live.textContent = "Still no internet. We’ll keep trying.";
+            }
+          });
+      }
+      button.addEventListener("click", function () { attempt(true); });
+      window.addEventListener("online", function () { attempt(false); });
+      setInterval(function () { if (document.visibilityState === "visible") attempt(false); }, 5000);
+    })();
+  </script>
+</body>
+</html>

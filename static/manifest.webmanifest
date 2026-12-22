@@ -1,19 +1,64 @@
 {
+  "id": "/",
   "name": "NALO Receipts",
   "short_name": "Receipts",
-  "description": "Signed receipts from NALO Solutions, with a QR code anyone can scan to check them.",
+  "description": "Make signed receipts for NALO Solutions in seconds. Every receipt has a QR code anyone can scan to check it is genuine.",
+  "lang": "en-GH",
+  "dir": "ltr",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#F9FAFC",
+  "background_color": "#3172F4",
   "theme_color": "#3172F4",
+  "categories": [
+    "business",
+    "finance",
+    "productivity"
+  ],
+  "launch_handler": {
+    "client_mode": "navigate-existing"
+  },
   "icons": [
-    { "src": "/static/img/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/static/img/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "/static/img/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "/static/img/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/static/img/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/static/img/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ],
   "shortcuts": [
-    { "name": "New receipt", "url": "/" },
-    { "name": "History", "url": "/history" }
+    {
+      "name": "New receipt",
+      "short_name": "New",
+      "description": "Make a new signed receipt",
+      "url": "/",
+      "icons": [
+        {
+          "src": "/static/img/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "History",
+      "description": "Find, download or share an earlier receipt",
+      "url": "/history",
+      "icons": [
+        {
+          "src": "/static/img/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
   ]
 }

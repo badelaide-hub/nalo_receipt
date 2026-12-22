@@ -571,9 +571,36 @@
         "The receipt may or may not have been created. Check the latest receipt number before trying again, so you don’t make it twice.", "offline");
     } else {
       showBanner("No connection",
-        "The receipt was not sent. Check your internet connection, then press Generate receipt again. Your details are still here.", "offline");
+        "We couldn’t reach the server. Your details are still here: check your internet, then press Generate receipt again. If the connection dropped while sending, look in History first, so you don’t make it twice.", "offline");
     }
   }
+
+  // ---------- No internet: wait, then send by itself ----------
+  // Only when the phone already knows there is no connection, so nothing has been
+  // sent. A send that fails half-way is never repeated by itself, because it might
+  // have reached the server (see networkProblem). Changing any detail, or Cancel,
+  // stops the wait, so what is sent is always what they last checked and pressed.
+  let queued = false;
+  function setQueued(on, quiet) {
+    if (queued === on) return;
+    queued = on;
+    document.body.classList.toggle("is-queued", on);
+    generateLabel.textContent = on ? "Waiting for internet…" : "Generate receipt";
+    if (quiet) return;
+    announcer.textContent = on
+      ? "No internet. Your receipt will be made as soon as you’re connected."
+      : "Stopped waiting. Nothing was sent.";
+  }
+  window.addEventListener("online", () => {
+    if (!queued) return;
+    setQueued(false, true);
+    form.requestSubmit();
+  });
+  $("#net-cancel").addEventListener("click", () => {
+    setQueued(false);
+    generate.focus({ preventScroll: true });
+  });
+  form.addEventListener("input", () => setQueued(false, true));
 
   async function submit(event) {
     event.preventDefault();
@@ -587,8 +614,8 @@
     }
 
     hideBanner();
-    if (!navigator.onLine) {
-      networkProblem();
+    if (navigator.onLine === false) {
+      setQueued(true);
       return;
     }
 

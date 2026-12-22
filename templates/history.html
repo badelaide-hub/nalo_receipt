@@ -46,6 +46,10 @@
             </div>
           </form>
         </header>
+        <div class="net-note" data-net-note hidden>
+          <svg aria-hidden="true"><use href="#i-offline"/></svg>
+          <p>No internet connection. Searching, downloading and sharing work again once you’re connected.</p>
+        </div>
         <div class="results" id="results">
           {% include "partials/history_list.html" %}
         </div>
@@ -115,5 +119,7 @@
   <dialog class="sheet" id="sheet" aria-labelledby="detail-title" data-category="none">
     <div class="sheet-grab" id="sheet-grab" aria-hidden="true"><span></span></div>
   </dialog>
+  {% include "partials/app_extras.html" %}
+  <script src="{{ asset('js/app.js') }}" defer></script>
 </body>
 </html>

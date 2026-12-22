@@ -237,6 +237,7 @@
   background: var(--orange);
 }
 .is-sending .orbit { display: block; animation: orbit-spin 900ms linear infinite; }
+.is-queued .orbit { display: block; animation: orbit-spin 1800ms linear infinite; }   /* waiting for internet */
 .is-sending .btn-generate:disabled { background: var(--blue); cursor: progress; }
 .is-sending #receipt-form .field { opacity: 0.6; cursor: progress; transition: opacity var(--medium) var(--ease-out); }
 .is-sending #receipt-form :is(input, textarea, label) { cursor: progress; }
@@ -666,7 +667,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .is-sending .orbit { animation: none; }
+  .is-sending .orbit, .is-queued .orbit { animation: none; }
   .receipt.is-preview.is-paid .receipt-stamp { animation: none; }
   .preview-pill, .pill-seal { transition: opacity 160ms ease, visibility 0s; }
   .preview-pill.is-waiting, .is-typing .preview-pill, .is-sending .preview-pill, .preview.is-open ~ .preview-pill { transform: translateX(-50%); }

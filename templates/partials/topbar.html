@@ -1,11 +1,18 @@
 {#- Top bar of the form and History pages. Set `current` to "new" or "history"
-    before including it. On phones only the other page's link shows. -#}
+    before including it. On phones only the other page's link shows. Set `bare`
+    for the logo alone ("Waiting for the internet" has nowhere to go). -#}
 <header class="topbar">
   <div class="brand-pill">
     <div class="brand-logo" role="img" aria-label="NALO Solutions"></div>
     <span class="brand-divider" aria-hidden="true"></span>
     <span class="brand-name">Receipts</span>
   </div>
+  {%- if not bare %}
+  <div class="topbar-end">
+  {#- Tablets and computers: install the app (app.js shows it when this device can) -#}
+  <button class="topbar-install" id="install-top" type="button" hidden>
+    <svg aria-hidden="true"><use href="#i-install"/></svg><span>Install app</span>
+  </button>
   <nav class="app-nav" aria-label="Pages">
     <a class="app-nav-link" href="/"{% if current == "new" %} aria-current="page"{% endif %}>
       <svg aria-hidden="true"><use href="#i-plus"/></svg><span class="app-nav-label">New<span class="app-nav-more"> receipt</span></span>
@@ -14,4 +21,6 @@
       <svg aria-hidden="true"><use href="#i-history"/></svg><span class="app-nav-label">History</span>
     </a>
   </nav>
+  </div>
+  {%- endif %}
 </header>

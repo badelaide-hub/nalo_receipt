@@ -99,6 +99,15 @@
               <span class="orbit" aria-hidden="true"></span>
               <span class="btn-label" id="generate-label">Generate receipt</span>
             </button>
+            {#- Below the button, so it never moves the button while someone reaches for it.
+                Shown with no internet (app.js); the second wording while a press is
+                waiting for the connection (form.js). -#}
+            <div class="net-note" id="net-note" data-net-note hidden>
+              <svg aria-hidden="true"><use href="#i-offline"/></svg>
+              <p class="net-idle">No internet connection. Keep filling in: press Generate and the receipt is made once you’re connected.</p>
+              <p class="net-queued">Your receipt will be made as soon as you’re connected. Nothing is sent until then.</p>
+              <button class="net-cancel" id="net-cancel" type="button">Cancel</button>
+            </div>
 
             <div class="banner" id="banner" role="alert" hidden>
               <svg class="banner-icon" aria-hidden="true"><use href="#i-alert"/></svg>
@@ -231,5 +240,7 @@
 
   <div class="sheet-backdrop" id="sheet-backdrop" hidden></div>
   <p class="visually-hidden" id="announcer" aria-live="polite"></p>
+  {% include "partials/app_extras.html" %}
+  <script src="{{ asset('js/app.js') }}" defer></script>
 </body>
 </html>

@@ -7,6 +7,7 @@ For scanning the QR code with a phone, use the laptop's Wi-Fi address:
     BASE_URL=http://192.168.x.x:8000 uvicorn main:app --host 0.0.0.0
 """
 
+import json
 import logging
 import os
 import re
@@ -117,6 +118,43 @@ def history_page(request: Request, q: str = "", page: str = "1", partial: str = 
         if found:
             opened = history.as_item(found)
     return templates.TemplateResponse(request, "history.html", {**context, "opened": opened})
+
+
+# ---------- The installable app: service worker and "Waiting for the internet" ----------
+
+# The app's own files, which the service worker keeps on the device so the app opens
+# fast. Pages and receipts are never kept: they always come live from the server.
+# CSS and JS go by their ?v= addresses (asset()), so a changed file is a new entry.
+SHELL_ASSETS = ["css/base.css", "css/app.css", "css/receipt.css", "css/seal.css", "css/form.css",
+                "css/history.css", "js/seal.js", "js/share.js", "js/form.js", "js/history.js", "js/app.js"]
+SHELL_FILES = [f"/static/fonts/Geist-{w}.woff2" for w in ("Regular", "Medium", "SemiBold", "Bold", "ExtraBold")] + [
+    "/static/img/nalo-logo.svg", "/static/img/grain.png", "/static/img/icon-32.png",
+    "/static/img/icon-192.png", "/static/manifest.webmanifest"]
+
+
+def app_version() -> str:
+    """When any page, style, script or picture last changed. A new number makes the
+    browser fetch the new service worker, which keeps the new files and takes over."""
+    newest = max(int(path.stat().st_mtime) for folder in ("static", "templates")
+                 for path in (BASE_DIR / folder).rglob("*") if path.is_file())
+    return str(newest)
+
+
+@app.get("/sw.js", include_in_schema=False)
+def service_worker():
+    """Served from the top of the site, so it may look after every page (/, /history, /check/...)."""
+    precache = ["/reconnect"] + [asset(path) for path in SHELL_ASSETS] + SHELL_FILES
+    code = (BASE_DIR / "static" / "js" / "sw.js").read_text()
+    code = code.replace("__VERSION__", app_version()).replace('"__PRECACHE__"', json.dumps(precache))
+    return Response(code, media_type="text/javascript",
+                    headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
+
+
+@app.get("/reconnect", response_class=HTMLResponse, include_in_schema=False)
+def reconnect_page(request: Request):
+    """"Waiting for the internet": the service worker shows it in place of any page
+    opened with no connection, and it opens that page by itself once connected."""
+    return templates.TemplateResponse(request, "reconnect.html")
 
 
 @app.get("/favicon.ico", include_in_schema=False)

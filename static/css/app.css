@@ -99,7 +99,8 @@ html {
   position: relative;
   max-width: 1240px;
   margin: 0 auto;
-  padding: 16px clamp(12px, 3vw, 32px) 14px;
+  padding: calc(16px + env(safe-area-inset-top, 0px)) max(clamp(12px, 3vw, 32px), env(safe-area-inset-right, 0px))
+           14px max(clamp(12px, 3vw, 32px), env(safe-area-inset-left, 0px));
 }
 .brand-pill {
   display: inline-flex;
@@ -307,4 +308,243 @@ html {
    16px text in fields; computers keep Nalo's 15px. */
 @media (pointer: coarse) {
   .input input, .input textarea { font-size: 16px; }
+}
+
+
+/* ---------- The installable app (app.js, partials/app_extras.html) ---------- */
+
+/* Top bar, right side: Install app (tablets and computers) beside the page links */
+.topbar-end { display: flex; align-items: center; gap: 8px; }
+.topbar-install {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 18px 0 15px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--white);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-md);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--fast) var(--ease-out), transform var(--fast) var(--ease-out);
+}
+.topbar-install svg {
+  width: 18px; height: 18px;
+  fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
+.topbar-install:hover { background: var(--blue-tint); color: var(--blue-hover); }
+.topbar-install:active { transform: scale(0.97); }
+.topbar-install[hidden] { display: none; }
+
+/* Phones: the invitation card at the bottom of the screen */
+.install-card {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 12px 8px 12px 12px;
+  border-radius: var(--r-card);
+  background: var(--white);
+  box-shadow: 0 0 0 1px rgba(18, 20, 23, 0.06), 0 12px 32px -8px rgba(18, 20, 23, 0.28);
+  animation: install-in 320ms var(--ease-out);
+}
+@keyframes install-in { from { opacity: 0; transform: translateY(16px); } }
+.install-card[hidden] { display: none; }
+.install-icon { flex: none; width: 44px; height: 44px; border-radius: 10px; box-shadow: 0 0 0 1px var(--line-soft); }
+.install-text { flex: 1; min-width: 0; }
+.install-title { font-size: var(--text-md); font-weight: 700; line-height: 1.25; }
+.install-sub { margin-top: 2px; font-size: var(--text-xs); line-height: 1.35; color: var(--ink-soft); text-wrap: pretty; }
+.install-go { min-height: 40px; padding: 0 16px; font-size: var(--text-sm); flex: none; }
+.install-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  margin-left: -4px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-faint);
+  cursor: pointer;
+}
+.install-close:hover { background: var(--page); color: var(--ink); }
+.install-close svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+/* The card is for phones only, and steps aside whenever the receipt needs the space:
+   while typing, once the receipt pill shows, and while the receipt sheet is open */
+@media (min-width: 600px) { .install-card { display: none !important; } }
+.is-typing .install-card,
+body:has(.preview-pill:not(.is-waiting)) .install-card,
+body:has(.preview.is-open) .install-card { display: none; }
+/* History on a phone: room at the bottom so the card never covers the page links */
+@media (max-width: 599px) {
+  .history-page:has(.install-card:not([hidden])) .workspace { padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px)); }
+  .topbar-install { display: none !important; }
+}
+
+/* The guide for iPhone, iPad and Safari on a Mac: a sheet on phones, a card elsewhere */
+.install-guide {
+  width: min(100% - 24px, 440px);
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 24px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: var(--shadow-panel);
+  overflow-y: auto;
+}
+.install-guide::backdrop { background: rgba(18, 20, 23, 0.45); }
+.install-guide[open] { animation: guide-in 260ms var(--ease-out); }
+@keyframes guide-in { from { opacity: 0; transform: translateY(12px) scale(0.98); } }
+@media (max-width: 599px) {
+  .install-guide {
+    width: 100%;
+    max-width: none;
+    margin: auto 0 0;
+    padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+    border-radius: 24px 24px 0 0;
+  }
+  .install-guide[open] { animation-name: guide-up; }
+  @keyframes guide-up { from { transform: translateY(100%); } }
+}
+.guide-head { display: flex; align-items: center; gap: 14px; }
+.guide-icon { flex: none; width: 52px; height: 52px; border-radius: 12px; box-shadow: 0 0 0 1px var(--line-soft); }
+.guide-title { flex: 1; font-size: var(--text-lg); font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; }
+.guide-close {
+  display: grid; place-items: center; flex: none; align-self: flex-start;
+  width: 40px; height: 40px; margin: -8px -8px 0 0;
+  border: 0; border-radius: var(--r-pill); background: transparent; color: var(--ink-faint); cursor: pointer;
+}
+.guide-close:hover { background: var(--page); color: var(--ink); }
+.guide-close svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.guide-steps { display: grid; gap: 4px; margin: 22px 0 0; padding: 0; list-style: none; counter-reset: step; }
+.guide-steps li {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--page);
+  font-size: var(--text-md);
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+.guide-steps strong { color: var(--ink); font-weight: 600; }
+.step-icon {
+  display: grid; place-items: center;
+  width: 44px; height: 44px;
+  border-radius: 12px;
+  background: var(--white);
+  color: var(--blue);
+  box-shadow: 0 0 0 1px var(--line-soft);
+}
+.step-icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.step-app img { width: 28px; height: 28px; border-radius: 7px; }
+.key-chip {
+  display: inline-grid; place-items: center;
+  width: 30px; height: 20px; margin: 0 2px;
+  border-radius: var(--r-pill);
+  background: var(--white);
+  box-shadow: 0 0 0 1px var(--line);
+  vertical-align: -4px;
+}
+.key-chip svg { width: 16px; height: 16px; fill: var(--ink); stroke: none; }
+.guide-done { width: 100%; margin-top: 20px; }
+/* Which words show: iPhone (Safari or another browser) or Safari on a Mac */
+.install-guide:not([data-variant="mac"]) .for-mac,
+.install-guide[data-variant="mac"] .for-ios,
+.install-guide:not([data-variant="ios"]) .for-safari,
+.install-guide[data-variant="ios"] .for-other { display: none; }
+
+/* No internet: plain words where it matters (under Generate, above History's list) */
+.net-note {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #F3F4F6;
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: var(--ink);
+}
+.net-note[hidden] { display: none; }
+.net-note p { flex: 1; min-width: 0; text-wrap: pretty; }
+.net-note svg {
+  flex: none; align-self: flex-start; width: 18px; height: 18px; margin-top: 1px; color: var(--ink-soft);
+  fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
+.history-page .net-note { margin: 0 0 14px; }
+/* Generate was pressed and is waiting for the connection (form.js) */
+.net-queued, .net-cancel { display: none; }
+.is-queued .net-idle { display: none; }
+.is-queued .net-queued { display: block; }
+.is-queued .net-cancel { display: block; }
+.net-cancel {
+  flex: none;
+  min-height: 44px;
+  margin: -6px -6px -6px 0;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--white);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.net-cancel:hover { background: var(--blue-tint); color: var(--blue-hover); }
+
+/* "Waiting for the internet" (reconnect.html): the logo's dot keeps circling */
+.reconnect-panel.panel {
+  display: grid;
+  justify-items: start;
+  align-content: center;
+  max-width: 600px;
+  min-height: 0;
+  margin: clamp(0px, 9vh, 96px) auto 0;
+  padding: clamp(32px, 6vw, 56px);
+}
+.reconnect-orbit {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  border: 2.5px solid var(--line);
+  border-radius: 50%;
+  animation: reconnect-spin 1800ms linear infinite;
+}
+.reconnect-orbit::after {
+  content: "";
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  border-radius: 50%;
+  background: var(--orange);
+}
+@keyframes reconnect-spin { to { transform: rotate(360deg); } }
+.reconnect-panel h1 { margin-top: 28px; font-size: clamp(var(--text-xl), 5vw, var(--text-2xl)); font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; text-wrap: balance; }
+.reconnect-text { max-width: 46ch; margin-top: 12px; color: var(--ink-soft); line-height: 1.5; text-wrap: pretty; }
+.reconnect-panel .btn { min-width: 132px; margin-top: 28px; }
+
+/* Reduce motion: the card and guide appear without sliding, the waiting dot stands still */
+@media (prefers-reduced-motion: reduce) {
+  .install-card, .install-guide[open] { animation: fade-in 200ms ease; }
+  .reconnect-orbit { animation: none; }
+  @keyframes fade-in { from { opacity: 0; } }
 }

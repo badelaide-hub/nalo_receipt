@@ -1,0 +1,61 @@
+{#- The installable app's pieces, used by app.js. Included at the end of the form
+    and History pages. Everything starts hidden; app.js shows what fits this
+    device. -#}
+
+{#- Phones: an invitation at the bottom of the screen, near Safari's Share button -#}
+<aside class="install-card" id="install-card" aria-label="Install the app" hidden>
+  <img class="install-icon" src="/static/img/icon-192.png" alt="" width="44" height="44">
+  <div class="install-text">
+    <p class="install-title">Install Receipts</p>
+    <p class="install-sub">Opens like any other app on your phone.</p>
+  </div>
+  <button class="btn btn-primary install-go" type="button" data-install>Install</button>
+  <button class="install-close" type="button" data-not-now aria-label="Not now">
+    <svg class="line" aria-hidden="true"><use href="#i-close"/></svg>
+  </button>
+</aside>
+
+{#- iPhone, iPad and Safari on a Mac have no install prompt: a short guide instead.
+    data-variant (set by app.js): ios (Safari), ios-other (Chrome, Edge, Firefox on
+    iPhone), mac (Safari on a Mac). -#}
+<dialog class="install-guide" id="install-guide" aria-labelledby="install-guide-title">
+  <div class="guide-head">
+    <img class="guide-icon" src="/static/img/icon-192.png" alt="" width="52" height="52">
+    <h2 class="guide-title" id="install-guide-title">
+      <span class="for-ios">Add Receipts to your Home Screen</span><span class="for-mac">Add Receipts to your Dock</span>
+    </h2>
+    <button class="guide-close" type="button" data-close aria-label="Close">
+      <svg class="line" aria-hidden="true"><use href="#i-close"/></svg>
+    </button>
+  </div>
+  <ol class="guide-steps for-ios">
+    <li>
+      <span class="step-icon"><svg class="line" aria-hidden="true"><use href="#i-share-apple"/></svg></span>
+      <p><strong>Tap Share</strong>
+        <span class="for-safari">in Safari’s toolbar. On newer iPhones it’s in the
+          <span class="key-chip" role="img" aria-label="More"><svg aria-hidden="true"><use href="#i-other"/></svg></span> menu.</span>
+        <span class="for-other">in your browser’s toolbar or menu.</span></p>
+    </li>
+    <li>
+      <span class="step-icon"><svg class="line" aria-hidden="true"><use href="#i-add-square"/></svg></span>
+      <p><strong>Choose Add to Home Screen.</strong> Scroll down the list if you don’t see it.</p>
+    </li>
+    <li>
+      <span class="step-icon step-app"><img src="/static/img/icon-192.png" alt="" width="28" height="28"></span>
+      <p><strong>Tap Add.</strong> Receipts opens from its own icon, full screen.</p>
+    </li>
+  </ol>
+  <ol class="guide-steps for-mac">
+    <li>
+      <span class="step-icon"><svg class="line" aria-hidden="true"><use href="#i-add-square"/></svg></span>
+      <p><strong>In the menu bar, choose File, then Add to Dock.</strong></p>
+    </li>
+    <li>
+      <span class="step-icon step-app"><img src="/static/img/icon-192.png" alt="" width="28" height="28"></span>
+      <p><strong>Click Add.</strong> Receipts opens in its own window, from the Dock.</p>
+    </li>
+  </ol>
+  <button class="btn btn-primary guide-done" type="button" data-close>Got it</button>
+</dialog>
+
+<p class="visually-hidden" id="app-live" aria-live="polite"></p>
