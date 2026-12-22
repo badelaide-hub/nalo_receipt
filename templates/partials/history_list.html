@@ -1,0 +1,91 @@
+{#- The list part of the History page. history.js asks for this alone
+    (/history?q=...&page=...&partial=1) and swaps it in while someone types or
+    changes page, so the page never reloads. Needs: result, groups, pages. -#}
+{%- from "partials/words.html" import amount_in_words -%}
+{%- set q = result.q -%}
+{%- macro page_link(number) -%}
+  /history?{% if q %}q={{ q|urlencode }}&amp;{% endif %}page={{ number }}
+{%- endmacro -%}
+<div class="results-body" data-total="{{ result.total }}" data-page="{{ result.page }}" data-pages="{{ result.pages }}"
+     data-status="{% if q %}{{ result.total }} {{ 'receipt' if result.total == 1 else 'receipts' }} found for {{ q }}{% else %}{{ result.total }} {{ 'receipt' if result.total == 1 else 'receipts' }}{% endif %}">
+{%- if result.total == 0 and not q %}
+  <div class="state">
+    <div class="state-icon" aria-hidden="true"><svg class="line"><use href="#i-history"/></svg></div>
+    <h2 class="state-title">No receipts yet</h2>
+    <p class="state-text">Every receipt you create is kept here, newest first, so you can find it, share it or print it again.</p>
+    <a class="btn btn-primary" href="/"><svg class="line" aria-hidden="true"><use href="#i-plus"/></svg>Create the first receipt</a>
+  </div>
+{%- elif result.total == 0 %}
+  <div class="state">
+    <div class="state-icon" aria-hidden="true"><svg class="line"><use href="#i-search"/></svg></div>
+    <h2 class="state-title">Nothing matches “{{ q }}”</h2>
+    <p class="state-text">Try part of the name, the number on the paper (like 12 or NALO-0012), or the exact amount (like 1,200.50).</p>
+    <a class="btn btn-ghost" href="/history" data-clear-search>Show all receipts</a>
+  </div>
+{%- else %}
+  <p class="results-count">
+    {%- if q %}<strong class="tnum">{{ result.total }}</strong> {{ 'receipt' if result.total == 1 else 'receipts' }} found
+    {%- else %}<strong class="tnum">{{ result.total }}</strong> {{ 'receipt' if result.total == 1 else 'receipts' }}, newest first{% endif -%}
+  </p>
+  {%- for group in groups %}
+  {%- set tally = result.days[group.date] %}
+  <section class="day" aria-labelledby="day-{{ group.date }}">
+    <h2 class="day-head" id="day-{{ group.date }}">
+      <span class="day-name">{{ group.label }}</span>
+      <span class="day-count tnum">{{ tally.count }} {{ 'receipt' if tally.count == 1 else 'receipts' }}</span>
+      <span class="day-total tnum"><span class="visually-hidden">, total </span>GHS {{ tally.amount }}</span>
+    </h2>
+    <ul class="rows" role="list">
+      {%- for r in group["items"] %}
+      {%- set key, icon = category_look(r.category) %}
+      <li>
+        <a class="row" href="/history?{% if q %}q={{ q|urlencode }}&amp;{% endif %}{% if result.page > 1 %}page={{ result.page }}&amp;{% endif %}open={{ r.receipt_no }}"
+           data-receipt='{{ dict(r, words=amount_in_words(r.amount)|trim|string, key=key)|tojson }}' data-category="{{ key }}">
+          <span class="row-icon" aria-hidden="true"><svg class="line"><use href="#i-{{ icon }}"/></svg></span>
+          <span class="row-main">
+            <span class="row-name">{{ r.name|mark(q) }}</span>
+            <span class="row-reason">{{ r.reason|mark(q) }}</span>
+          </span>
+          <span class="row-side">
+            <span class="row-amount tnum">GHS {{ r.amount }}</span>
+            <span class="row-no tnum">{{ r.receipt_no|mark(q) }}</span>
+          </span>
+        </a>
+      </li>
+      {%- endfor %}
+    </ul>
+  </section>
+  {%- endfor %}
+
+  {%- if result.pages > 1 %}
+  <nav class="pager" aria-label="Pages">
+    {%- if result.page > 1 %}
+    <a class="pager-step" href="{{ page_link(result.page - 1) }}" rel="prev" data-page="{{ result.page - 1 }}">
+      <svg class="line" aria-hidden="true"><use href="#i-arrow-left"/></svg><span>Newer</span>
+    </a>
+    {%- else %}
+    <span class="pager-step" aria-disabled="true"><svg class="line" aria-hidden="true"><use href="#i-arrow-left"/></svg><span>Newer</span></span>
+    {%- endif %}
+    <ol class="pager-pages" role="list">
+      {%- for number in pages %}
+      {%- if number is none %}
+      <li class="pager-gap" aria-hidden="true">…</li>
+      {%- elif number == result.page %}
+      <li><a class="pager-page tnum" href="{{ page_link(number) }}" aria-current="page" data-page="{{ number }}"><span class="visually-hidden">Page </span>{{ number }}</a></li>
+      {%- else %}
+      <li><a class="pager-page tnum" href="{{ page_link(number) }}" data-page="{{ number }}"><span class="visually-hidden">Page </span>{{ number }}</a></li>
+      {%- endif %}
+      {%- endfor %}
+    </ol>
+    <p class="pager-where tnum">Page {{ result.page }} of {{ result.pages }}</p>
+    {%- if result.page < result.pages %}
+    <a class="pager-step" href="{{ page_link(result.page + 1) }}" rel="next" data-page="{{ result.page + 1 }}">
+      <span>Older</span><svg class="line" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+    </a>
+    {%- else %}
+    <span class="pager-step" aria-disabled="true"><span>Older</span><svg class="line" aria-hidden="true"><use href="#i-arrow-right"/></svg></span>
+    {%- endif %}
+  </nav>
+  {%- endif %}
+{%- endif %}
+</div>

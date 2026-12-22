@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+{#- History: every receipt, newest first, 10 a page, with one search box.
+    Computer: the list on the left, the chosen receipt on the right (like the
+    form page: form left, receipt right). Phone: the list, and the chosen
+    receipt slides up as a sheet.
+    Filled by main.py history_page() from history.list_receipts(). -#}
+{%- from "partials/words.html" import amount_in_words -%}
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{% if result.q %}“{{ result.q }}” in {% endif %}Receipt history – NALO Receipts</title>
+{% include "partials/app_head.html" %}
+  <link rel="preload" href="/static/fonts/Geist-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/fonts/Geist-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{ asset('css/base.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/app.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/seal.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/history.css') }}">
+  <script src="{{ asset('js/share.js') }}" defer></script>
+  <script src="{{ asset('js/history.js') }}" defer></script>
+</head>
+<body class="app-page history-page" data-base-url="{{ base_url }}">
+  {% include "partials/icons.html" %}
+  <div class="page-field nalo-field" aria-hidden="true"></div>
+  {% set current = "history" %}{% include "partials/topbar.html" %}
+
+  <main class="workspace">
+    <div class="panel history-panel{% if result.total == 0 and not result.q %} is-empty{% endif %}">
+
+      <section class="ledger" aria-labelledby="history-title">
+        <header class="ledger-head">
+          <h1 id="history-title">Receipts</h1>
+          <form class="search" role="search" action="/history" method="get" id="search-form">
+            <label class="visually-hidden" for="q">Search receipts</label>
+            <div class="input search-input">
+              <svg class="line" aria-hidden="true"><use href="#i-search"/></svg>
+              <input id="q" name="q" type="search" value="{{ result.q }}" maxlength="100"
+                     placeholder="Search name, number or amount"
+                     autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"
+                     aria-controls="results" aria-describedby="search-hint">
+              <kbd class="search-key" id="search-hint" title="Press / to search"><span class="visually-hidden">Shortcut: </span>/</kbd>
+              <button class="search-clear" id="search-clear" type="button" aria-label="Clear search"{% if not result.q %} hidden{% endif %}>
+                <svg class="line" aria-hidden="true"><use href="#i-close"/></svg>
+              </button>
+            </div>
+          </form>
+        </header>
+        <div class="results" id="results">
+          {% include "partials/history_list.html" %}
+        </div>
+        <p class="visually-hidden" id="results-status" aria-live="polite"></p>
+      </section>
+
+      {#- The chosen receipt. On a computer it is this right-hand column. On a
+          phone history.js moves the ticket into the <dialog> below, so it gets a
+          real sheet: focus stays inside, Escape and the Back button close it. -#}
+      <section class="detail" id="detail" aria-label="Chosen receipt" data-category="none"
+               {%- if opened %} data-opened='{{ dict(opened, words=amount_in_words(opened.amount)|trim|string, key=category_look(opened.category)[0])|tojson }}'{% endif %}>
+        <div class="detail-empty" id="detail-empty">
+          <div class="seal" data-state="empty" aria-hidden="true"><span class="seal-placeholder"></span></div>
+          <p class="detail-empty-title">Choose a receipt</p>
+          <p class="detail-empty-text">It opens here with its signature checked, ready to share or download again.</p>
+        </div>
+
+        <article class="ticket" id="ticket" hidden>
+          <header class="ticket-head">
+            <div>
+              <p class="ticket-kind">Payment receipt</p>
+              <h2 class="ticket-no tnum" id="detail-title" data-t="receipt_no"></h2>
+            </div>
+            <button class="ticket-close" id="detail-close" type="button" aria-label="Close">
+              <svg class="line" aria-hidden="true"><use href="#i-close"/></svg>
+            </button>
+          </header>
+
+          <section class="ticket-paid" aria-label="Amount">
+            <p class="ticket-label">Amount received</p>
+            <p class="ticket-amount tnum"><span class="currency">GHS</span><span data-t="amount"></span></p>
+            <p class="ticket-words" data-t="words"></p>
+            <div class="ticket-stamp" id="ticket-stamp">{% with date = "" %}{% include "partials/stamp.svg" %}{% endwith %}</div>
+          </section>
+
+          <dl class="ticket-details">
+            <div><dt>Received from</dt><dd class="ticket-name" data-t="name"></dd></div>
+            <div><dt>For</dt><dd data-t="reason"></dd></div>
+            <div><dt>Category</dt><dd><span class="cat-chip"><span class="cat-dot" aria-hidden="true"></span><span data-t="category"></span></span></dd></div>
+            <div><dt>Date</dt><dd class="tnum" data-t="date_long"></dd></div>
+          </dl>
+
+          <div class="ticket-proof">
+            <div class="seal" id="ticket-seal" data-state="empty">
+              <span class="seal-placeholder">Checking</span>
+              {% include "partials/seal.svg" %}
+            </div>
+            <p class="result-proof" id="ticket-proof" data-state="checking" aria-live="polite">Checking the signature…</p>
+          </div>
+
+          <div class="ticket-actions">
+            <a class="btn btn-primary" id="ticket-download" href="#" download>
+              <svg class="line" aria-hidden="true"><use href="#i-download"/></svg>Download PDF
+            </a>
+            <button class="btn btn-ghost btn-share" id="ticket-share" type="button" aria-expanded="false" aria-controls="share-options-ticket">
+              <svg aria-hidden="true"><use href="#i-share"/></svg><span>Share</span>
+            </button>
+          </div>
+          {% with id = "share-options-ticket" %}{% include "partials/share_options.html" %}{% endwith %}
+          <a class="ticket-check" id="ticket-check" href="#" target="_blank" rel="noopener">
+            <svg class="line" aria-hidden="true"><use href="#i-shield"/></svg>Open the customer check page
+          </a>
+        </article>
+      </section>
+
+    </div>
+  </main>
+
+  <dialog class="sheet" id="sheet" aria-labelledby="detail-title" data-category="none">
+    <div class="sheet-grab" id="sheet-grab" aria-hidden="true"><span></span></div>
+  </dialog>
+</body>
+</html>
