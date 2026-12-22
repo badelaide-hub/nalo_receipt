@@ -1,17 +1,17 @@
-"""STAND-IN for Lawrence's verify.py. Follows the contract.
+"""GET /verify/{receipt_no} (Lawrence's part of the contract).
 
 Loads the receipt from Isaac's database, rebuilds exactly the six signed fields
-and checks the signature.
+and checks the signature. Replies with valid (true or false) and the six fields,
+the amount shown as "200.00". An unknown receipt is 404. The QR code opens
+/check/{receipt_no} (main.py), whose page asks this address.
 """
 
 from fastapi import APIRouter, HTTPException
 
 import database
-from signing import verify_receipt
+from signing import FIELDS, verify_receipt
 
 router = APIRouter()
-
-FIELDS = ("receipt_no", "name", "amount", "category", "reason", "date")
 
 
 @router.get("/verify/{receipt_no}")

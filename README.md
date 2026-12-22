@@ -26,7 +26,8 @@ Every receipt can be **shared** straight from the app: on phones and Macs, Share
 - [Scan the QR code with a phone](#scan-the-qr-code-with-a-phone)
 - [Project layout and who owns what](#project-layout-and-who-owns-what)
 - [The contract](#the-contract)
-- [What is real and what is still a stand-in](#what-is-real-and-what-is-still-a-stand-in)
+- [Who built what](#who-built-what)
+- [The signing key](#the-signing-key)
 - [Testing](#testing)
 - [Putting it online](#putting-it-online)
 - [Working on this repo](#working-on-this-repo)
@@ -102,7 +103,7 @@ uvicorn main:app --reload
 
 Open **http://localhost:8000**. `--reload` restarts the server when you save a file.
 
-When the app starts, it prints which parts are still stand-ins (see [below](#what-is-real-and-what-is-still-a-stand-in)), so nobody forgets.
+When the app starts, it logs "All parts are real. No stand-ins in use."
 
 ---
 
@@ -168,14 +169,13 @@ nalo_receipt/
 │   ├── manifest.webmanifest Lets phones add the app to the Home Screen
 │   ├── fonts/               Geist, stored locally so the app and PDF work offline
 │   └── img/                 NALO logo, the seal and the app icons
-├── standins/                Temporary copies of parts not pushed yet (see below)
 └── tools/
     ├── make_seal.py         Draws the seal's curved text as shapes, so it looks the same everywhere
     ├── make_stamp.py        Draws the worn PAID date stamp the same way (fixed seed, so every receipt matches)
     └── render_samples.py    Makes sample PDFs (normal, very long text, unknown category)
 ```
 
-`signing.py` and `verify.py` are not in the repo yet. Until they are, the app uses the stand-ins in `standins/`. The app creates `receipts.db` (the database) and `standin-signing.key` the first time it runs; Git ignores both.
+The app creates `receipts.db` (the database) and, on a laptop, `signing.key` (the signing key) the first time it runs; Git ignores both. See [The signing key](#the-signing-key) for servers.
 
 The team: **Karlson** (overall design, form page, receipt template, joining the parts), **Isaac** (database, input checks, create and download), **Lawrence** (signing, receipt numbers, verify), **Adelaide** (PDF, QR code, verify page, final test, README).
 
@@ -231,22 +231,30 @@ make_pdf(data)              # PDF as bytes; takes pesewas, shows 200.00
 
 ---
 
-## What is real and what is still a stand-in
+## Who built what
 
-| Part | Status |
+| Part | Built by |
 |---|---|
-| Form page, live receipt, signing animation | Real |
-| Receipt template and seal | Real |
-| `pdf.py` (PDF and QR code) | Real |
-| Verify page | Real |
-| `receipts.py`, `database.py` (input checks, saving, download) | Real |
-| `signing.py`, `verify.py` | **Stand-in**, waiting for Lawrence |
+| Form page, live receipt, signing animation, History, Share, app shell | Karlson |
+| Receipt template and seal | Karlson |
+| `pdf.py` (PDF and QR code), verify page | Adelaide |
+| `receipts.py`, `database.py` (input checks, saving, download) | Isaac |
+| `signing.py`, `verify.py` (numbers, signing, checking) | Lawrence's part, written by Karlson on 22 Dec |
 
-Stand-ins live in `standins/` and follow the contract, so the app works from start to finish today. Python looks in the project folder first, so **a real file replaces its stand-in just by being added**. No other change is needed.
+Every part is real; there are no stand-ins left.
 
-What the signing stand-in does, so nobody mistakes it for the finished part:
-- Numbers are one more than the highest receipt number saved in the database.
-- The signing key is kept in `standin-signing.key` in the project folder, readable only by your user and ignored by Git, so receipts stay **Valid** after a restart. Delete that file and every receipt made before shows as **Invalid**. Lawrence's `signing.py` decides how the real key is kept.
+## The signing key
+
+Receipts are signed with an Ed25519 private key. `signing.py` looks for it in this order:
+
+1. **`NALO_SIGNING_KEY`**, an environment setting: the key as 44 characters of base64. Make one with:
+   ```bash
+   python signing.py --new-key
+   ```
+2. **A key file**: `NALO_SIGNING_KEY_FILE`, or `signing.key` in the project folder (Git ignores `*.key`).
+3. **Neither**: the app makes `signing.key` and logs a warning. Fine on a laptop.
+
+On a server, always set `NALO_SIGNING_KEY` and keep a copy somewhere safe. If the key is lost or changed, every receipt signed before shows **Invalid**, because a receipt can only be checked with the key that signed it. Never put the key in Git or in a chat.
 
 ---
 
@@ -332,7 +340,7 @@ The team pushes straight to `main`, so `main` is what everyone pulls and what a 
 | `OSError: cannot load library 'libpango…'` or a similar WeasyPrint error | Install WeasyPrint's system libraries (step 1 of *Run it on your computer*) |
 | The QR opens `localhost` on the phone and fails | Start the app with `BASE_URL` set to the laptop's Wi-Fi address and `--host 0.0.0.0`, then make a **new** receipt |
 | The phone cannot reach the laptop at all | Check both are on the same Wi-Fi, and that the laptop's firewall allows port 8000 |
-| Every old receipt says *Invalid* | The signing key changed (for example `standin-signing.key` was deleted). Receipts can only be checked with the key that signed them |
+| Every old receipt says *Invalid* | The signing key changed (for example `signing.key` was deleted, or `NALO_SIGNING_KEY` was set to a new key). Receipts can only be checked with the key that signed them |
 | Every receipt says *Receipt not found* | The app is reading a different or new `receipts.db`. Start it from the project folder, and don't delete that file |
 | A real receipt says *Invalid* | Signing and verifying are not using identical data. Compare the six fields, the amount in pesewas and the date format on both sides |
 | `Address already in use` | Another server is on port 8000. Stop it, or use `--port 8001` |
