@@ -234,25 +234,57 @@
   font-weight: 600;
 }
 
-/* Pinned to the bottom with absolute positioning: WeasyPrint ignores the
-   flexbox margin-top: auto trick that browsers use for this. */
+/* The footer: who issued the receipt on the left, how to reach them on the
+   right, each with a small line icon in Nalo's orange, under a hairline that
+   lines up with the content. Pinned to the bottom with absolute positioning:
+   WeasyPrint ignores the flexbox margin-top: auto trick that browsers use. */
 .receipt-foot {
   position: absolute;
-  left: 0; right: 0; bottom: 0;
+  left: 64px; right: 64px; bottom: 0;
   display: flex;
   justify-content: space-between;
-  gap: 24px;
-  padding: 18px 64px 30px;
-  border-top: 1px solid var(--line-soft);
+  align-items: flex-start;
+  padding: 16px 0 30px;
+  border-top: 1px solid var(--line);
   color: var(--ink-soft);
-  font-size: 11.5px;
-  line-height: 1.55;
+  font-size: 11px;
+  line-height: 1.5;
 }
-.receipt-foot strong {
+.receipt-foot p { margin: 0; }
+.foot-name {
   color: var(--ink);
+  font-size: 12.5px;
   font-weight: 600;
+  letter-spacing: -0.005em;
 }
-.receipt-foot .contact { text-align: right; }
+.foot-thanks { margin-top: 2px; }
+.foot-contact {
+  margin: 0 0 0 32px;
+  padding: 0;
+  list-style: none;
+}
+/* Not flex: WeasyPrint 70 drops the PDF link when an <a> sits directly in a
+   flex row. The icon is pinned left instead, and the text sits beside it. */
+.foot-contact li {
+  position: relative;
+  padding-left: 20px;
+}
+.foot-contact li + li { margin-top: 5px; }
+.foot-contact svg {
+  position: absolute;
+  left: 0;
+  top: 2.5px;
+  width: 12px;
+  height: 12px;
+}
+.foot-contact a {
+  color: inherit;
+  text-decoration: none;
+  font-variant-numeric: tabular-nums;
+}
+@media (hover: hover) {
+  .foot-contact a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
+}
 
 /* The PDF itself: no page background, the receipt fills the sheet */
 .receipt-document { margin: 0; background: var(--white); }

@@ -1,0 +1,27 @@
+{#- The receipt's footer: who issued it and how to reach them. One file, used by
+    the PDF (receipt.html) and the live receipt on the form (form.html), so the two
+    always match. The icons are drawn inline (WeasyPrint can't follow <use> to a
+    shared symbol), and the phone and email are real links: tappable on the page
+    and in the PDF. Colours are attributes on the icons, not CSS, because
+    WeasyPrint ignores CSS fill and stroke on inline SVG. The address is the one
+    on Nalo's website; still to confirm. -#}
+<footer class="receipt-foot">
+  <div class="foot-issuer">
+    <p class="foot-name">NALO Solutions Limited</p>
+    <p class="foot-thanks">Thank you for your payment.</p>
+  </div>
+  <ul class="foot-contact">
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="#C2551A" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21c-4-4.2-6.5-7.6-6.5-11a6.5 6.5 0 0 1 13 0c0 3.4-2.5 6.8-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>
+      <span>Hse No. 1, Seventh Road, SSNIT Flats, Dansoman, Accra</span>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="#C2551A" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 3.5h3l1.5 4-2 1.3a10.5 10.5 0 0 0 6.2 6.2l1.3-2 4 1.5v3a2 2 0 0 1-2 2A16.5 16.5 0 0 1 4.5 5.5a2 2 0 0 1 2-2z"/></svg>
+      <a href="tel:+233302311489">+233 302 311 489</a>
+    </li>
+    <li>
+      <svg viewBox="0 0 24 24" fill="none" stroke="#C2551A" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 7 8.5 6 8.5-6"/></svg>
+      <a href="mailto:info@nalosolutions.com">info@nalosolutions.com</a>
+    </li>
+  </ul>
+</footer>
