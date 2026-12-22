@@ -1,0 +1,47 @@
+import sqlite3
+from pathlib import Path
+
+DB_PATH = Path(__file__).parent / "receipts.db"
+
+
+def get_conn():
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def init_db():
+    with get_conn() as conn:
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS receipts (
+                id           INTEGER PRIMARY KEY AUTOINCREMENT,
+                receipt_no   TEXT NOT NULL UNIQUE,
+                name         TEXT NOT NULL,
+                amount_pesewas INTEGER NOT NULL,
+                category     TEXT NOT NULL,
+                reason       TEXT NOT NULL,
+                date         TEXT NOT NULL,
+                signature    TEXT NOT NULL
+            )
+            """
+        )
+
+
+def save_receipt(data: dict) -> None:
+    """Insert a receipt. Raises sqlite3.IntegrityError if receipt_no exists."""
+    with get_conn() as conn:
+        conn.execute(
+            """INSERT INTO receipts
+               (receipt_no, name, amount_pesewas, category, reason, date, signature)
+               VALUES (:receipt_no, :name, :amount_pesewas, :category, :reason, :date, :signature)""",
+            data,
+        )
+
+
+def get_receipt(receipt_no: str) -> dict | None:
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT * FROM receipts WHERE receipt_no = ?", (receipt_no,)
+        ).fetchone()
+    return dict(row) if row else None
