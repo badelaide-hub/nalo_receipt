@@ -47,8 +47,13 @@
         const response = await fetch(`/verify/${encodeURIComponent(no)}`);
         if (response.status === 404) {
           run.stop();
+          document.querySelector(".seal-placeholder").textContent = "Not found";
           title.textContent = "Receipt not found";
-          status.textContent = `There is no receipt numbered ${no}.`;
+          status.textContent = "";
+          const number = document.createElement("span");
+          number.style.whiteSpace = "nowrap";
+          number.textContent = no;
+          status.append("There is no receipt numbered ", number, ".");
           return;
         }
         const data = await response.json();
