@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+{#- The receipt that becomes the PDF.
+    Filled by Adelaide's make_pdf(data) with: receipt_no, name, amount ("200.00"),
+    category, reason, date and qr_code (an image address, usually data:image/png...).
+    WeasyPrint needs base_url set to the project folder so static/ files load.
+    No JavaScript: WeasyPrint does not run it. -#}
+{%- set category_keys = {
+  "Bulk SMS": "bulk-sms", "Bulk Email": "bulk-email", "USSD": "ussd",
+  "Airtime": "airtime", "Voice SMS": "voice-sms", "Payments": "payments",
+  "Training": "training"
+} -%}
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Receipt {{ receipt_no }}</title>
+  <link rel="stylesheet" href="static/css/base.css">
+  <link rel="stylesheet" href="static/css/receipt.css">
+</head>
+<body class="receipt-document">
+  <article class="receipt" data-category="{{ category_keys.get(category, 'other') }}">
+    <div class="receipt-band nalo-field" aria-hidden="true">
+      <svg viewBox="0 0 100 10" preserveAspectRatio="none"><polygon points="0,10 100,0 100,10.5 0,10.5" fill="#FFFFFF"/></svg>
+    </div>
+
+    <div class="receipt-body">
+      <header class="receipt-head">
+        <div class="logo-slot" role="img" aria-label="NALO Solutions"></div>
+        <div class="receipt-kind">
+          <h1>Payment receipt</h1>
+          <p class="tnum">{{ receipt_no }}</p>
+        </div>
+      </header>
+
+      <section class="receipt-amount">
+        <p class="receipt-label">Amount received</p>
+        <p class="amount"><span class="currency">GHS</span>{{ amount }}</p>
+      </section>
+
+      <dl class="receipt-details">
+        <div class="is-name"><dt>Received from</dt><dd>{{ name }}</dd></div>
+        <div><dt>For</dt><dd>{{ reason }}</dd></div>
+        <div><dt>Category</dt><dd><span class="category-chip">{{ category }}</span></dd></div>
+        <div><dt>Date</dt><dd class="tnum">{{ date }}</dd></div>
+        <div><dt>Receipt number</dt><dd class="tnum">{{ receipt_no }}</dd></div>
+      </dl>
+
+      <section class="receipt-proof">
+        <img class="receipt-seal" src="static/img/seal.svg" alt="Digitally signed by NALO Solutions">
+        <p class="proof-text">
+          <strong>Digitally signed</strong>
+          NALO Solutions signed every detail on this receipt. If any of them is
+          changed, the check fails. Scan the code to confirm it is genuine.
+        </p>
+        <figure class="receipt-qr">
+          <img src="{{ qr_code }}" alt="QR code to verify receipt {{ receipt_no }}">
+          <figcaption>Scan to verify</figcaption>
+        </figure>
+      </section>
+    </div>
+
+    <footer class="receipt-foot">
+      <p><strong>NALO Solutions Limited</strong><br>
+        Hse No. 1, Seventh Road, SSNIT Flats<br>
+        Dansoman, Accra</p>
+      <p class="contact">(+233) 302-311-489<br>info@nalosolutions.com</p>
+    </footer>
+  </article>
+</body>
+</html>

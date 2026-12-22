@@ -1,0 +1,221 @@
+/* The receipt: one A4 page. Used by templates/receipt.html (made into a PDF by
+   WeasyPrint) and by the live preview on the form page, so both always match.
+   WeasyPrint runs no JavaScript and skips some CSS, so everything here sticks to
+   what it supports: gradients, variables, flexbox, inline SVG. */
+
+@page { size: A4; margin: 0; }
+
+.receipt {
+  /* Category colour, set by data-category below */
+  --cat: var(--cat-other);
+  --cat-tint: var(--cat-other-tint);
+
+  position: relative;
+  width: 210mm;
+  height: 297mm;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: var(--white);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.receipt[data-category="bulk-sms"]   { --cat: var(--cat-bulk-sms);   --cat-tint: var(--cat-bulk-sms-tint); }
+.receipt[data-category="bulk-email"] { --cat: var(--cat-bulk-email); --cat-tint: var(--cat-bulk-email-tint); }
+.receipt[data-category="ussd"]       { --cat: var(--cat-ussd);       --cat-tint: var(--cat-ussd-tint); }
+.receipt[data-category="airtime"]    { --cat: var(--cat-airtime);    --cat-tint: var(--cat-airtime-tint); }
+.receipt[data-category="voice-sms"]  { --cat: var(--cat-voice-sms);  --cat-tint: var(--cat-voice-sms-tint); }
+.receipt[data-category="payments"]   { --cat: var(--cat-payments);   --cat-tint: var(--cat-payments-tint); }
+.receipt[data-category="training"]   { --cat: var(--cat-training);   --cat-tint: var(--cat-training-tint); }
+
+/* Slim band of the colour field with Nalo's slanted edge. Kept short to save ink. */
+.receipt-band {
+  position: relative;
+  height: 76px;
+  flex: none;
+}
+.receipt-band svg {
+  position: absolute;
+  left: 0; right: 0; bottom: -1px;
+  width: 100%;
+  height: 38px;
+}
+
+.receipt-body {
+  padding: 28px 64px 0;
+}
+
+.receipt-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+/* Space for Nalo's official logo. It appears as soon as
+   static/img/nalo-logo.svg exists; until then the space stays empty. */
+.logo-slot {
+  width: 128px;
+  height: 36px;
+  background: url("../img/nalo-logo.svg") left center / contain no-repeat;
+}
+.receipt-kind {
+  text-align: right;
+}
+.receipt-kind h1 {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.receipt-kind p {
+  margin-top: 2px;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+/* The amount is the first thing the eye lands on */
+.receipt-amount {
+  margin-top: 64px;
+}
+.receipt-label {
+  color: var(--ink-soft);
+  font-size: 14px;
+  font-weight: 500;
+}
+.receipt-amount .amount {
+  margin-top: 6px;
+  font-size: 64px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.receipt-amount .currency {
+  margin-right: 0.18em;
+  font-size: 0.42em;
+  font-weight: 700;
+  letter-spacing: 0;
+  vertical-align: 0.95em;
+  color: var(--ink-soft);
+}
+
+/* Who paid, what for, the date and the number */
+.receipt-details {
+  margin: 44px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--line-soft);
+}
+.receipt-details > div {
+  display: flex;
+  gap: 24px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.receipt-details dt {
+  flex: none;
+  width: 150px;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+.receipt-details dd {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.receipt-details .is-name dd {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.receipt-details .tnum { font-variant-numeric: tabular-nums; }
+
+/* The small touch of category colour */
+.category-chip {
+  display: inline-block;
+  padding: 2px 12px 2px 8px;
+  border-radius: 999px;
+  background: var(--cat-tint);
+  font-weight: 600;
+  font-size: 14px;
+}
+.category-chip::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: var(--cat);
+  vertical-align: 0.05em;
+}
+
+/* Seal and QR code */
+.receipt-proof {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-top: 48px;
+}
+.receipt-seal {
+  flex: none;
+  width: 104px;
+  height: 104px;
+}
+.proof-text {
+  flex: 1;
+  min-width: 0;
+  max-width: 300px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.proof-text strong {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+.receipt-qr {
+  flex: none;
+  margin: 0 0 0 auto;
+  text-align: center;
+}
+/* Plain, dark on white, nothing on top. The image carries its own quiet zone. */
+.receipt-qr img {
+  width: 132px;
+  height: 132px;
+  image-rendering: pixelated;
+}
+.receipt-qr figcaption {
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Pinned to the bottom with absolute positioning: WeasyPrint ignores the
+   flexbox margin-top: auto trick that browsers use for this. */
+.receipt-foot {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 18px 64px 30px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--ink-soft);
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+.receipt-foot strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+.receipt-foot .contact { text-align: right; }
+
+/* The PDF itself: no page background, the receipt fills the sheet */
+.receipt-document { margin: 0; background: var(--white); }
