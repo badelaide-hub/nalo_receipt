@@ -1,6 +1,7 @@
 import re
 import sqlite3
 import threading
+import unicodedata
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
@@ -10,7 +11,7 @@ from pydantic import BaseModel
 
 import database
 from history import remember_maker                       # Karlson
-from pdf import make_pdf                                  # Adelaide
+from pdf import kept_pdf                                  # Adelaide
 from signing import next_receipt_no, receipt_code, sign_receipt   # Lawrence (contract: signing.py)
 
 router = APIRouter()
@@ -31,12 +32,22 @@ class ReceiptIn(BaseModel):
     reason: str
 
 
+def tidy(text: str) -> str:
+    """Line breaks and double spaces become one space; invisible characters go.
+
+    Some invisible characters make the text after them read backwards, so a receipt
+    could look different from what was signed.
+    """
+    seen = (c for c in text if c.isspace() or unicodedata.category(c) not in ("Cc", "Cf", "Cs", "Co"))
+    return " ".join("".join(seen).split())
+
+
 def validate(body: ReceiptIn) -> tuple[dict, int]:
     """Check input; return cleaned text fields and amount in pesewas."""
     errors = []
     clean = {}
     for field in ("name", "category", "reason"):
-        value = (getattr(body, field) or "").strip()
+        value = tidy(getattr(body, field) or "")
         if not value:
             errors.append(f"{field} cannot be empty")
         elif len(value) > MAX_LENGTH[field]:
@@ -91,7 +102,7 @@ def download_pdf(receipt_no: str):
     if receipt is None:
         raise HTTPException(status_code=404, detail="Receipt not found")
     return Response(
-        make_pdf(receipt),
+        kept_pdf(receipt),
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{receipt_no}.pdf"'},
     )

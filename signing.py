@@ -132,12 +132,18 @@ def verify_receipt(data: dict, sig: str) -> bool:
         return False
 
 
+def secret_for(purpose: str) -> bytes:
+    """A separate secret for one job, made from the signing key. It never leaves the
+    server, and knowing one of them doesn't reveal the key or the others."""
+    return hmac.new(base64.b64decode(_raw_base64(_private_key)), b"nalo " + purpose.encode(), "sha256").digest()
+
+
 # ---------- The secret code in a receipt's link ----------
 # Receipt numbers count up, so anyone could try NALO-0001, NALO-0002... and read
 # customers' details. The QR code and Share add this code, which nobody can work out
 # without our key. It is made from the number alone, never from the saved details, so a
 # receipt that was changed still opens and shows Invalid.
-_code_key = hmac.new(base64.b64decode(_raw_base64(_private_key)), b"nalo receipt link code", "sha256").digest()
+_code_key = secret_for("receipt link code")
 
 
 def receipt_code(receipt_no: str) -> str:

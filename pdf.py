@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import os
+from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
 from typing import Any
@@ -57,3 +58,15 @@ def make_pdf(data: dict[str, Any], base_url: str | None = None) -> bytes:
     html_str = template.render(**context)
     # receipt.html links "static/css/..." from the project folder, not from templates/.
     return HTML(string=html_str, base_url=str(BASE_DIR)).write_pdf()
+
+
+@lru_cache(maxsize=32)
+def _make_once(fields: tuple) -> bytes:
+    return make_pdf(dict(fields))
+
+
+def kept_pdf(data: dict[str, Any]) -> bytes:
+    """make_pdf(), but the last 32 are remembered, so asking again for the same receipt
+    is instant and a flood of downloads costs nothing. Every field and the signature are
+    compared, so a receipt that was changed gets a new PDF."""
+    return _make_once(tuple(sorted(data.items())))
