@@ -23,6 +23,7 @@ Every receipt can be **shared** straight from the app: on phones and Macs, Share
 - [How a receipt moves through the app](#how-a-receipt-moves-through-the-app)
 - [Share and History](#share-and-history)
 - [Install it like an app](#install-it-like-an-app)
+- [Staff sign-in, and who can open what](#staff-sign-in-and-who-can-open-what)
 - [Run it on your computer](#run-it-on-your-computer)
 - [Scan the QR code with a phone](#scan-the-qr-code-with-a-phone)
 - [Project layout and who owns what](#project-layout-and-who-owns-what)
@@ -30,7 +31,7 @@ Every receipt can be **shared** straight from the app: on phones and Macs, Share
 - [Who built what](#who-built-what)
 - [The signing key](#the-signing-key)
 - [Testing](#testing)
-- [Putting it online](#putting-it-online)
+- [Put it online](#put-it-online)
 - [Working on this repo](#working-on-this-repo)
 - [Troubleshooting](#troubleshooting)
 - [Credits and licences](#credits-and-licences)
@@ -47,7 +48,7 @@ Example: **Ama Mensah** pays **GHS 200.00** for **Training**.
 | **Check** | The server refuses empty names, zero or negative amounts, letters and more than two decimals, then converts `"200.00"` to **20000 pesewas** (a whole number, so there are no rounding errors). | `receipts.py` |
 | **Sign** | The receipt gets the next number (`NALO-0001`). The six receipt fields are signed with an **Ed25519** private key. | `signing.py` |
 | **Save** | The fields and the signature are saved. | `database.py` |
-| **Print** | The receipt template is filled in and **WeasyPrint** turns it into a one-page A4 PDF with a QR code pointing at `/check/NALO-0001`. | `pdf.py`, `templates/receipt.html` |
+| **Print** | The receipt template is filled in and **WeasyPrint** turns it into a one-page A4 PDF with a QR code pointing at `/check/NALO-0001?code=…`. The code is secret and different for every receipt. | `pdf.py`, `templates/receipt.html` |
 | **Scan** | The QR opens the verify page, which asks `/verify/NALO-0001`. The server reloads the saved fields, checks the signature with the public key, and the page shows the result. | `verify.py`, `templates/verify.html` |
 
 On the form page, the receipt's seal only closes after the server has confirmed the signature. An orange dot travels once around the receipt while it is being signed (under 1.2 seconds), and the download button appears as soon as the receipt exists. With *reduce motion* turned on in the phone or computer settings, the finished seal appears straight away.
@@ -68,7 +69,7 @@ On a phone the form gets the whole screen. The live receipt waits as a small pil
 
 **History** (`/history`, `history.py`, `static/js/history.js`). Newest first, ten to a page, grouped by day with each day's count and total. One search box finds a name, a reason, a category, a receipt number (`12`, `NALO-12` or `NALO-0012`) or an amount (`200`, `1,200.50`, `GHS 200`). Each search and page has its own address, so Back works and a link can be shared. On a computer the chosen receipt shows beside the list; on a phone it opens as a sheet from the bottom that closes with a swipe down, the Back button or Escape. Every receipt opened is checked against its signature again, so a receipt changed in the database shows as changed there too.
 
-**History shows every customer's name and amount to anyone who can open the app.** Before it goes online, decide with the team how staff sign in (see *Putting it online*).
+History shows customers' names and amounts, so on a server only signed-in staff can open it. Each receipt also shows which staff member made it.
 
 ---
 
@@ -89,6 +90,24 @@ NALO Receipts installs on phones and computers and opens from its own icon, with
 - `static/js/sw.js` (served at `/sw.js`) keeps only the app's own files on the device: styles, scripts, fonts and logo. Pages, History, PDFs and checks always come live from the server.
 - No internet when **Generate** is pressed: the button says "Waiting for internet…" and the receipt is made once the connection returns. Cancel, or changing any detail, stops the wait.
 - No internet when opening a page: "Waiting for the internet" shows, and that page opens by itself once connected.
+
+---
+
+## Staff sign-in, and who can open what
+
+Staff sign in with the Google account behind their `@nalosolutions.com` email (`auth.py`). There is no password of ours to remember, share or leak, and an account Nalo closes can no longer sign in. Google is asked again every 7 days.
+
+| Who | Can open |
+|---|---|
+| **Signed-in staff** | Everything: make receipts, History, any PDF |
+| **A customer with the receipt's link** (from the QR code or Share) | That one receipt: its check page and its PDF |
+| **Anyone else** | The sign-in page, and nothing about any receipt |
+
+- **The secret code.** Receipt numbers count up, so without it a stranger could try `NALO-0001`, `NALO-0002` and so on, and read every customer's details. Each link carries 12 characters that only our signing key can produce (`receipt_code()` in `signing.py`). They are worked out from the number alone, so a receipt changed in the database still opens and shows **Invalid**.
+- **Locked by default.** Every request passes `guard()` in `auth.py`. An address added later is for staff only until someone adds it to `PUBLIC_PATHS`.
+- **On your laptop, sign-in is off**, because there are no Google settings. Nothing changes for development. With an `https` `BASE_URL`, or in the Docker image, the app refuses to start without them.
+
+After changing anything about access, run `python test_access.py`.
 
 ---
 
@@ -162,12 +181,14 @@ Keep `key.pem` and `cert.pem` outside the repo (Git ignores `*.pem` anyway). The
 ```
 nalo_receipt/
 ├── main.py                  Joins every part into one app; /check, /qr and /history       Karlson
+├── auth.py                  Staff sign-in with Google, and who may open what              Karlson
 ├── history.py               Search and pages for History; GET /receipts (JSON list)       Karlson
 ├── receipts.py              POST /receipts, GET /receipts/{no}/pdf, input checks          Isaac
 ├── database.py              SQLite: save and load receipts                                Isaac
 ├── signing.py               Receipt numbers, Ed25519 sign and verify                      Lawrence
 ├── verify.py                GET /verify/{no}                                              Lawrence
 ├── pdf.py                   make_pdf(): fills the template, adds the QR, makes the PDF    Adelaide
+├── test_access.py           Tries every address as a stranger, a customer and staff       Karlson
 ├── test_server.py           Small mock server for testing the PDF and verify page         Adelaide
 ├── templates/
 │   ├── form.html            The form page with the live receipt                           Karlson
@@ -175,6 +196,7 @@ nalo_receipt/
 │   ├── receipt.html         The A4 receipt template used for the PDF                      Karlson
 │   ├── verify.html          The page the QR code opens                                    Adelaide
 │   ├── reconnect.html       "Waiting for the internet"                                    Karlson
+│   ├── sign_in.html         Staff sign-in                                                 Karlson
 │   ├── partials/seal.svg    The seal, made by tools/make_seal.py
 │   ├── partials/stamp.svg   The PAID date stamp, made by tools/make_stamp.py
 │   ├── partials/history_list.html   One page of History results (also sent alone when searching)
@@ -188,12 +210,16 @@ nalo_receipt/
 │   ├── js/history.js        Search as you type, pages, the chosen receipt, the phone sheet
 │   ├── js/share.js          Share: the device's share drawer, or WhatsApp / Email / Copy link
 │   ├── js/app.js            Installing the app, and the "no internet" notes
+│   ├── js/session.js        Back to sign-in when a staff sign-in runs out
 │   ├── js/sw.js             Service worker: keeps the app's own files on the device, nothing else
 │   ├── js/seal.js           The signing animation (window.NaloSeal), used by the form and verify page
 │   ├── manifest.webmanifest The installed app's name, icon, colours and shortcuts
 │   ├── fonts/               Geist, stored locally, so nothing comes from outside servers
 │   └── img/                 NALO logo, the seal and the app icons
+├── Dockerfile, compose.yaml, .env.example     The app packed for a server: see Put it online
+├── deploy/Caddyfile.example The web server's part: https
 └── tools/
+    ├── backup.py            Copies the receipts and the signing key, checked, every day
     ├── make_seal.py         Draws the seal's curved text as shapes, so it looks the same everywhere
     ├── make_stamp.py        Draws the worn PAID date stamp the same way (fixed seed, so every receipt matches)
     └── render_samples.py    Makes sample PDFs (normal, very long text, unknown category)
@@ -214,15 +240,17 @@ This is what lets four people build separately and still fit together. If it cha
 | Address | Returns |
 |---|---|
 | `GET /` | The form page |
-| `POST /receipts` | Takes JSON `name`, `amount`, `category`, `reason`. Returns `{"receipt_no": "NALO-0001", "pdf_url": "/receipts/NALO-0001/pdf"}` |
-| `GET /receipts/{receipt_no}/pdf` | The PDF |
-| `GET /verify/{receipt_no}` | JSON: `valid` (true or false) plus the six receipt fields |
-| `GET /check/{receipt_no}` | The verify page, opened by the QR code |
+| `POST /receipts` | Takes JSON `name`, `amount`, `category`, `reason`. Returns `{"receipt_no": "NALO-0001", "pdf_url": "/receipts/NALO-0001/pdf", "code": "…"}`. Staff only |
+| `GET /receipts/{receipt_no}/pdf?code=` | The PDF. For staff, or with the receipt's secret code |
+| `GET /verify/{receipt_no}?code=` | JSON: `valid` (true or false) plus the six receipt fields. For staff, or with the code |
+| `GET /check/{receipt_no}?code=` | The verify page, opened by the QR code. It passes the code on to `/verify` |
 | `GET /qr/{receipt_no}.svg` | The QR code as an image, for the form's live receipt (extra, not in the original contract) |
 | `GET /history?q=&page=&open=` | The History page. `q` searches, `page` picks the page (10 a page), `open` shows one receipt (extra) |
-| `GET /receipts?q=&page=` | JSON list for History: `{"items": [...], "page": 1, "pages": 6, "total": 57, "per_page": 10, "q": "", "days": {...}}`. Each item has the six receipt fields, amount as `"200.00"`. Read only (extra) |
+| `GET /receipts?q=&page=` | JSON list for History: `{"items": [...], "page": 1, "pages": 6, "total": 57, "per_page": 10, "q": "", "days": {...}}`. Each item has the six receipt fields, amount as `"200.00"`, plus `code` and `made_by`. Read only, staff only (extra) |
 | `GET /sw.js` | The service worker for the installed app (extra) |
 | `GET /reconnect` | "Waiting for the internet", shown by the service worker in place of a page (extra) |
+| `GET /sign-in`, `/sign-in/google`, `/sign-in/done`; `POST /sign-out` | Staff sign-in with Google (extra) |
+| `GET /healthz` | Tells the server the app is up (extra) |
 
 Example of creating a receipt from the command line:
 
@@ -248,12 +276,14 @@ next_receipt_no()           # "NALO-0001"
 sign_receipt(data)          # signature as text
 verify_receipt(data, sig)   # True or False
 make_pdf(data)              # PDF as bytes; takes pesewas, shows 200.00
+receipt_code(receipt_no)    # the secret code in that receipt's links
+check_path(receipt_no)      # "/check/NALO-0001?code=…", for the QR code
 ```
 
 - **Order when creating:** check input → set date → get number → sign → save → reply.
 - **Signed data:** exactly the six receipt fields, as `json.dumps(data, sort_keys=True)`. Signing and verifying must use identical data, or real receipts will show as Invalid.
 - **Routers:** `receipts.py` and `verify.py` each expose a `router` that `main.py` includes.
-- **Errors:** an unknown receipt is `404`. Bad input is `400` or `422` with a `detail` message. FastAPI's own `detail` can be a list, and the form handles both.
+- **Errors:** an unknown receipt, or a wrong code, is `404`. Not signed in is `401` (pages go to the sign-in page instead). Bad input is `400` or `422` with a `detail` message. FastAPI's own `detail` can be a list, and the form handles both.
 
 ---
 
@@ -278,9 +308,9 @@ Receipts are signed with an Ed25519 private key. `signing.py` looks for it in th
    python signing.py --new-key
    ```
 2. **A key file**: `NALO_SIGNING_KEY_FILE`, or `signing.key` in the project folder (Git ignores `*.key`).
-3. **Neither**: the app makes `signing.key` and logs a warning. Fine on a laptop.
+3. **Neither**: the app makes that key file and logs a warning.
 
-On a server, always set `NALO_SIGNING_KEY` and keep a copy somewhere safe. If the key is lost or changed, every receipt signed before shows **Invalid**, because a receipt can only be checked with the key that signed it. Never put the key in Git or in a chat.
+On a server the key file lives in the kept `data` folder and is backed up every day with the receipts. If it goes missing while receipts exist, the app stops and says so, instead of making a new key. If the key is lost or changed, every receipt signed before shows **Invalid**, and its links stop working, because a receipt can only be checked with the key that signed it. Never put the key in Git or in a chat.
 
 ---
 
@@ -304,6 +334,12 @@ On a server, always set `NALO_SIGNING_KEY` and keep a copy somewhere safe. If th
 python tools/render_samples.py /tmp/nalo-samples
 ```
 
+**Who can open what** (takes a few seconds, uses its own database, key and stand-in for Google):
+
+```bash
+python test_access.py
+```
+
 **Test-only packages** (`httpx` for FastAPI's test client, `zxing-cpp` to read QR codes from images) are in a separate file, so the app itself stays small:
 
 ```bash
@@ -320,28 +356,60 @@ Then open http://localhost:8001/receipt.pdf and http://localhost:8001/check/NALO
 
 ---
 
-## Putting it online
+## Put it online
 
-Most hosting services can publish whatever is on the **`main`** branch automatically, so keep `main` working: pull, run the app and make one receipt before every push.
+The app runs on any Linux server with Docker. It needs a long-running server with a disk that keeps its files, because the receipts are a file. **Vercel does not fit:** it wipes its disk, so receipts would be lost, and it lacks the PDF libraries.
 
-This app needs four things from a host:
+You need: the server, a web address pointing at it, and a Nalo Google account.
 
-1. **A normal Python web server that keeps running**, started with:
+### 1. Choose the address, for good
 
-   ```bash
-   uvicorn main:app --host 0.0.0.0 --port $PORT
-   ```
-2. **WeasyPrint's system libraries** (Pango), to make PDFs.
-3. **A disk that keeps its files**, because the SQLite database is a file. If the disk is wiped, every receipt is lost and every QR code says *Receipt not found*.
-4. **Two settings kept outside Git:**
-   - `BASE_URL`: the public address, such as `https://receipts.example.com`, so QR codes point to the live site.
-   - The **private signing key**. If the key changes, every old receipt shows as Invalid. If it leaks, anyone can make receipts that pass the check.
+It is printed inside every QR code. If it stops working, so does scanning every receipt made with it. Add a DNS record (type `A`) for it with the server's IP address.
 
-**Vercel is not a good fit as it stands.** Vercel runs Python as short-lived functions:
-- Only a temporary folder can be written, and it is wiped, so the SQLite file would not survive.
-- WeasyPrint's system libraries are not included by default.
+### 2. Create the Google sign-in
 
-A host that runs a long-lived server with a lasting disk fits better: for example Render, Railway or Fly.io (each with a persistent disk or volume), or a small virtual server. The alternative is to keep the host and move the data to a hosted database. That is a change to `database.py`, so decide it with Isaac first.
+At [console.cloud.google.com](https://console.cloud.google.com), signed in with a `@nalosolutions.com` account:
+
+1. Create a project, such as *NALO Receipts*.
+2. Open **Google Auth Platform** and press **Get started**. Name the app, and under **Audience** choose **Internal**, so Google itself only lets Nalo accounts through. If Internal isn't offered, the project isn't inside Nalo's Google organisation: ask whoever manages Nalo's Google accounts.
+3. Open **Clients**, then **Create client**, type **Web application**. Under **Authorized redirect URIs** add your address followed by `/sign-in/done`, for example `https://receipts.example.com/sign-in/done`. It must match exactly. Google says a change here can take from five minutes to a few hours to work.
+4. Copy the client ID and the client secret straight away: Google shows the full secret only once. Treat it like a password.
+
+### 3. Start the app
+
+On the server:
+
+```bash
+git clone https://github.com/badelaide-hub/nalo_receipt.git
+cd nalo_receipt
+cp .env.example .env && chmod 600 .env
+mkdir -m 700 data
+nano .env
+docker compose up -d --build
+```
+
+In `.env`, set the address, the two Google values, and who owns the folder (`id -u` and `id -g`). `docker compose ps` should then say *healthy*. The app is not on the internet yet: only the server itself can reach it, on port 8020.
+
+### 4. Put https in front
+
+`deploy/Caddyfile.example` is the few lines [Caddy](https://caddyserver.com) needs. It gets and renews the certificate by itself. If Caddy runs in Docker, let its container join the `nalo-receipts` network.
+
+### 5. Backups
+
+A second small container copies the receipts and the signing key to `data/backups/` every day, checks the copy, and keeps 30 days. **Those copies are on the same server**, so also bring them somewhere else, for example to a laptop:
+
+```bash
+scp -r user@server:nalo_receipt/data/backups ./nalo-backups
+```
+
+To restore: `docker compose stop`, copy `receipts.db` and `signing.key` from one day's folder into `data/`, then `docker compose up -d`.
+
+### Updating, and closing access
+
+- **New version:** `git pull && docker compose up -d --build`. Receipts and sign-ins are kept.
+- **Only some staff:** list them in `NALO_STAFF_EMAILS` in `.env`. Taking a name out locks that person out at once.
+- **Sign everyone out:** make a new client secret in Google, put it in `.env`. Then `docker compose up -d` applies any change to `.env`.
+- **One copy only:** don't run several copies or `--workers`. Receipt numbers are handed out one at a time inside one process.
 
 ---
 
