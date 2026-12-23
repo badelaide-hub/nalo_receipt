@@ -8,8 +8,8 @@
    - Install:
        Android, Windows, ChromeOS, Chrome or Edge on a Mac: the browser's own install
        prompt, opened by our Install button (beforeinstallprompt). On Android, Google
-       builds the app and Google Play adds it in the background. If Play is busy, nothing
-       shows; if Play refuses, a second window offers a plain shortcut. Chrome says
+       builds the app and Google Play adds it in the background. If Play is busy or the
+       internet is slow, nothing shows and it arrives late; if Play refuses, a second window offers a plain shortcut. Chrome says
        "appinstalled" even then (seen in Chrome 145), so the card never claims it worked.
        Samsung's own browser: its installs are widely reported to fail without a word
        (github.com/SamsungInternet/support/issues/123), so the button opens Chrome.
@@ -105,7 +105,7 @@
   }
 
   // Android said yes. The page is never told if it fails, so: what may come next, and where to look
-  function showAdding(title = "Your phone is adding Receipts", text = "If another window asks, choose Add to home screen. If not, give it a minute, then look in your list of apps.") {
+  function showAdding(title = "Your phone is adding Receipts", text = "If another window asks, choose Add to home screen. On slow internet it can take a while, so look in your list of apps before trying again.") {
     withdraw();
     card.classList.add("is-adding");
     cardSays(title, text);
@@ -118,11 +118,12 @@
     event.preventDefault();                // our button opens it, at a moment the person chooses
     if (samsungBrowser) return;
     promptEvent = event;
-    // The browser only asks while the app isn't there. Just after a yes the phone may still be
-    // adding it, so don't offer again; a few minutes later, it didn't work, so say that
-    if (android && since(ACCEPTED) < 3 * MINUTE) return;
-    if (android && since(ACCEPTED) < 60 * MINUTE) {
-      cardSays("Receipts didn’t finish installing", "Open Google Play, check you’re signed in and let its updates finish. Then try again.", "Try again");
+    // The browser only asks while the app isn't there. After a yes it can still be on its way,
+    // and on slow internet each new try can add one more icon (Karlson's Samsung got three).
+    // So don't offer again for a while; after that, for a day, ask them to look first
+    if (android && since(ACCEPTED) < 15 * MINUTE) return;
+    if (android && since(ACCEPTED) < 24 * 60 * MINUTE) {
+      cardSays("Is Receipts on your phone yet?", "Look in your list of apps first. On slow internet it arrives late, and trying again can add it twice.", "Try again");
     }
     offer("prompt");
   });

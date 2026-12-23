@@ -3,8 +3,9 @@
     A comet of Nalo's colours circles in, the disc unfolds into a receipt, the orange dot
     signs it and becomes the seal, and the receipt opens into the app. The logo is only
     ever printed on the paper; it is never bent or redrawn.
-    app_head.html decides if it plays; the timing is in css/intro.css. A tap or any key
-    skips it. Without JavaScript nothing here shows. -#}
+    app_head.html decides if it plays; the timing is in css/intro.css. The website's short
+    version is the same film, started where the disc unfolds and played a third faster.
+    A tap or any key skips it. Without JavaScript nothing here shows. -#}
 <div class="app-intro" id="app-intro" aria-hidden="true">
   <div class="intro-blue"></div>
   <div class="intro-sheet" id="intro-sheet"></div>
@@ -56,12 +57,26 @@
       sheet.style.setProperty("--h", height / panel.height);
     }
     function end() {
-      root.classList.remove("has-intro");
+      root.classList.remove("has-intro", "intro-short");
       intro.remove();
       removeEventListener("keydown", end, true);
     }
-    document.addEventListener("DOMContentLoaded", place);
-    addEventListener("load", place);
+    // The short version: skip the comet (0.56 s) and play the rest at 1.35 times the speed
+    var short = root.classList.contains("intro-short") && document.getAnimations;
+    function shorten(now) {
+      document.getAnimations().forEach(function (part) {
+        if (!/^intro-/.test(part.animationName) || part.playbackRate !== 1) return;
+        part.currentTime = now;
+        part.playbackRate = 1.35;
+      });
+    }
+    if (short) shorten(560);
+    document.addEventListener("DOMContentLoaded", function () {
+      if (!intro.isConnected) return;   // already skipped
+      place();
+      if (short) shorten(sheet.getAnimations()[0].currentTime);   // the page itself, which is only here now
+    });
+    addEventListener("load", function () { if (intro.isConnected) place(); });
     intro.addEventListener("pointerdown", end);
     addEventListener("keydown", end, true);
     sheet.addEventListener("animationend", function (event) { if (event.animationName === "intro-gone") end(); });

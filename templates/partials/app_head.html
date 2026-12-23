@@ -9,8 +9,9 @@
   <meta name="apple-mobile-web-app-title" content="Receipts">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="format-detection" content="telephone=no">
-  {#- The app's intro (partials/intro.html): only when the installed app is opened, once
-      per opening, and never with "reduce motion". Add ?intro to any address to see it.
+  {#- The intro (partials/intro.html). The installed app plays it in full, once per opening.
+      The website plays a short version, once a day. Never with "reduce motion", and never on
+      the customer's check page, which doesn't include this file. To see it: ?intro or ?intro=short.
       Decided here, before the first paint, so the page never flashes first. -#}
   <link rel="stylesheet" href="{{ asset('css/intro.css') }}">
   <script nonce="{{ request.state.nonce }}">
@@ -18,10 +19,14 @@
       try {
         if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
         var app = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
-        var asked = /[?&]intro\b/.test(location.search);
-        if (!asked && (!app || sessionStorage.getItem("nalo-intro"))) return;
+        var asked = location.search.match(/[?&]intro(=short)?(&|$)/);
+        var today = new Date().toDateString();
+        var seen = app ? sessionStorage.getItem("nalo-intro") : localStorage.getItem("nalo-intro-day") === today;
+        if (!asked && seen) return;
         sessionStorage.setItem("nalo-intro", "seen");
+        localStorage.setItem("nalo-intro-day", today);
         document.documentElement.classList.add("has-intro");
+        if (asked ? asked[1] : !app) document.documentElement.classList.add("intro-short");
       } catch (e) { /* no storage: no intro */ }
     })();
   </script>
