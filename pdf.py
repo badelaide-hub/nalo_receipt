@@ -10,6 +10,8 @@ import qrcode
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from weasyprint import HTML
 
+from signing import check_path
+
 BASE_DIR = Path(__file__).resolve().parent
 TEMPLATES_DIR = BASE_DIR / "templates"
 
@@ -40,7 +42,8 @@ def make_pdf(data: dict[str, Any], base_url: str | None = None) -> bytes:
     # Same BASE_URL setting as main.py, so the QR works from a phone when it is set.
     base_url = base_url or os.environ.get("BASE_URL", "http://127.0.0.1:8000")
     receipt_no = str(data["receipt_no"])
-    verify_url = f"{base_url.rstrip('/')}/check/{receipt_no}"
+    # check_path adds the receipt's secret code, so only this paper opens its details.
+    verify_url = base_url.rstrip("/") + check_path(receipt_no)
 
     context = {
         **data,

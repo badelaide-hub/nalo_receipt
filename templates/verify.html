@@ -1,7 +1,8 @@
 <!doctype html>
 {#- Adelaide's verify page. Opened by the QR code on the PDF: GET /check/{receipt_no}.
-    main.py passes only receipt_no; the page asks GET /verify/{receipt_no} (the contract)
-    and shows Valid, Invalid or Not found. The seal pieces come from base.css, seal.css,
+    main.py passes only receipt_no; the page asks GET /verify/{receipt_no} (the contract),
+    passing on the secret code from its own address (?code=...), and shows Valid, Invalid
+    or Not found. The seal pieces come from base.css, seal.css,
     seal.js and partials/seal.svg, shared with the form page and the PDF. -#}
 <html lang="en">
 <head>
@@ -163,15 +164,18 @@
 
       const run = NaloSeal.start(sheet, document.getElementById("seal"));
       try {
-        const response = await fetch(`/verify/${encodeURIComponent(no)}`, { headers: { Accept: "application/json" } });
-        if (response.status === 404) {
+        // The secret code from the QR code's link: without the right one the server shows nothing.
+        const code = new URLSearchParams(location.search).get("code");
+        const response = await fetch(`/verify/${encodeURIComponent(no)}${code ? `?code=${encodeURIComponent(code)}` : ""}`,
+          { headers: { Accept: "application/json" } });
+        if (response.status === 404 || response.status === 401) {   // 401: the link has no code
           run.stop();
           run.clear();
           details.hidden = true;
           document.getElementById("seal-text").textContent = "Not found";
-          show("not_found", "Receipt not found", "No record exists for ", number(), ".");
+          show("not_found", "Receipt not found", "We couldn’t match this link to receipt ", number(), ".");
           document.getElementById("help").replaceChildren(
-            "Check that the number on the paper matches this one. If it does, call NALO on ", callNalo(), " before accepting it.");
+            "Scan the QR code on the receipt again. If you still see this, call NALO on ", callNalo(), " before accepting it.");
           return;
         }
         if (!response.ok) throw new Error(`Server answered ${response.status}`);

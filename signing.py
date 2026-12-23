@@ -3,6 +3,8 @@
     next_receipt_no()           # "NALO-0001"
     sign_receipt(data)          # signature as text
     verify_receipt(data, sig)   # True or False
+    receipt_code(receipt_no)    # the secret code in a receipt's link
+    check_path(receipt_no)      # "/check/NALO-0001?code=..." for the QR code
 
 What is signed: exactly the six receipt fields, as json.dumps(data, sort_keys=True),
 with the amount in pesewas (20000 for GHS 200.00) and the date as YYYY-MM-DD, the
@@ -14,16 +16,19 @@ The key (Ed25519). Where it comes from, first match wins:
    (make one with: python signing.py --new-key), or the PEM text.
 2. A key file: NALO_SIGNING_KEY_FILE, or signing.key in the project folder.
    Git ignores *.key, so the file never reaches GitHub.
-3. Neither: a new key is made and saved as signing.key, with a warning. Fine on a
-   laptop. On a server, set NALO_SIGNING_KEY instead: a server that makes a new
-   key on each restart would turn every earlier receipt Invalid.
+3. Neither: a new key is made and saved in that file, with a warning. The file must
+   be kept: losing it turns every earlier receipt Invalid. If a server's key file
+   goes missing while receipts exist, the app stops instead of making a new one.
 """
 
 import base64
 import binascii
+import hashlib
+import hmac
 import json
 import logging
 import os
+import sqlite3
 import sys
 from pathlib import Path
 
@@ -59,6 +64,14 @@ def _raw_base64(key: Ed25519PrivateKey) -> str:
     return base64.b64encode(raw).decode()
 
 
+def _has_receipts() -> bool:
+    try:
+        with database.get_conn() as conn:
+            return conn.execute("SELECT 1 FROM receipts LIMIT 1").fetchone() is not None
+    except sqlite3.OperationalError:   # no table yet: the app's very first start
+        return False
+
+
 def _load_key() -> Ed25519PrivateKey:
     setting = os.environ.get("NALO_SIGNING_KEY")
     if setting:
@@ -68,11 +81,16 @@ def _load_key() -> Ed25519PrivateKey:
         OLD_STANDIN_KEY.rename(KEY_FILE)
     if KEY_FILE.exists():
         return _key_from_text(KEY_FILE.read_text())
+    if "NALO_SIGNING_KEY_FILE" in os.environ and _has_receipts():
+        # A server whose key went missing. A new key would turn every saved receipt
+        # Invalid, so stop and say so instead.
+        raise RuntimeError(f"There are saved receipts, but the key that signed them is missing: {KEY_FILE}. "
+                           "Put it back from the backup before starting.")
     key = Ed25519PrivateKey.generate()
+    KEY_FILE.touch(mode=0o600)   # only this user can read it, from before the key goes in
     KEY_FILE.write_text(_raw_base64(key) + "\n")
-    os.chmod(KEY_FILE, 0o600)   # only this user can read it
-    log.warning("Made a new signing key in %s. On a server, set NALO_SIGNING_KEY instead, "
-                "or receipts turn Invalid when the server restarts.", KEY_FILE)
+    log.warning("Made a new signing key in %s. Keep this file and a backup of it: "
+                "without it, every receipt it signed turns Invalid.", KEY_FILE)
     return key
 
 
@@ -112,6 +130,29 @@ def verify_receipt(data: dict, sig: str) -> bool:
         return True
     except (InvalidSignature, binascii.Error, ValueError, TypeError, KeyError):
         return False
+
+
+# ---------- The secret code in a receipt's link ----------
+# Receipt numbers count up, so anyone could try NALO-0001, NALO-0002... and read
+# customers' details. The QR code and Share add this code, which nobody can work out
+# without our key. It is made from the number alone, never from the saved details, so a
+# receipt that was changed still opens and shows Invalid.
+_code_key = hmac.new(base64.b64decode(_raw_base64(_private_key)), b"nalo receipt link code", "sha256").digest()
+
+
+def receipt_code(receipt_no: str) -> str:
+    """12 letters and digits: about a billion billion possibilities."""
+    digest = hmac.new(_code_key, receipt_no.encode(), hashlib.sha256).digest()
+    return base64.b32encode(digest).decode()[:12].lower()   # a-z and 2-7: no 0/o or 1/l mix-ups
+
+
+def code_matches(receipt_no: str, code: str) -> bool:
+    # compare_digest takes the same time however much is right, so timing gives no hints
+    return hmac.compare_digest(receipt_code(receipt_no).encode(), code.strip().lower().encode())
+
+
+def check_path(receipt_no: str) -> str:
+    return f"/check/{receipt_no}?code={receipt_code(receipt_no)}"
 
 
 if __name__ == "__main__":
