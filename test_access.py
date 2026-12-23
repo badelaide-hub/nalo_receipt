@@ -95,7 +95,7 @@ check("arriving without having started is refused", visitor().get("/sign-in/done
 client = visitor()
 state = parse_qs(urlsplit(client.get("/sign-in/google").headers["location"]).query)["state"][0]
 r = client.get("/sign-in/done", params={"error": "access_denied", "state": state})
-check("pressing Cancel at Google explains itself", r.status_code == 403 and "finish signing in" in r.text, r.status_code)
+check("pressing Cancel at Google explains itself", r.status_code == 403 and "was not completed" in r.text, r.status_code)
 for address in ("https://evil.example", "//evil.example", "/\\evil.example", "/history?\r\nSet-Cookie:x", "javascript:alert(1)"):
     check(f"sign-in never sends people to {address!r}", auth.safe_next(address) == "/")
 auth.STAFF_EMAILS = {"kofi@nalosolutions.com"}

@@ -860,6 +860,6 @@
   // After the preview, so the page already leaves room for the floating receipt button
   if (cameBack) {
     requestAnimationFrame(() => showBanner("You’re signed in",
-      "Your details are still here and nothing has been sent. Press Generate receipt.", "welcome"));
+      "Your details have been kept. Press Generate receipt to continue.", "welcome"));
   }
 })();

@@ -206,7 +206,7 @@ def _ask_google(code: str, verifier: str, base_url: str) -> dict:
         log.warning("Google refused a sign-in: %s %s", error.code, error.read(300).decode("utf-8", "replace"))
     except (OSError, KeyError, IndexError, ValueError, binascii.Error) as error:
         log.warning("Google's answer could not be read: %r", error)
-    raise SignInProblem("Google couldn’t confirm it was you. Please try again.")
+    raise SignInProblem("Google could not verify your account. Please try again.")
 
 
 _tries: dict[str, list[float]] = {}     # address -> when its unfinished or failed sign-ins were
@@ -234,24 +234,24 @@ def come_back(request: Request, base_url: str) -> Response:
     started = _unpack("sign-in", request.cookies.get(_cookie_name(request, "nalo-sign-in"), ""))
     asked = request.query_params
     if not started or not hmac.compare_digest(asked.get("state", "").encode(), started["state"].encode()):
-        raise SignInProblem("That sign-in took too long or was started somewhere else. Please try again.")
+        raise SignInProblem("Your sign-in request is no longer valid. Please try again.")
     if asked.get("error") or not asked.get("code"):
-        raise SignInProblem("You didn’t finish signing in with Google. Please try again.", started["next"])
+        raise SignInProblem("Sign-in with Google was not completed. Please try again.", started["next"])
 
     address = request.client.host if request.client else ""
     if _too_many_tries(address):
-        raise SignInProblem("Too many sign-ins failed from here. Please wait 10 minutes and try again.", started["next"], 429)
+        raise SignInProblem("Too many failed sign-in attempts. Please try again in 10 minutes.", started["next"], 429)
     who = _ask_google(asked["code"], started["verifier"], base_url)
     _tries.pop(address, None)       # Google knew them: start counting again from nothing
     if (who.get("iss") not in GOOGLE_NAMES or who.get("aud") != CLIENT_ID or who.get("nonce") != started["nonce"]
             or float(who.get("exp", 0)) < time.time()):
-        raise SignInProblem("Google couldn’t confirm it was you. Please try again.")
+        raise SignInProblem("Google could not verify your account. Please try again.")
     email = str(who.get("email", "")).lower()
     # hd is the company Google says the account belongs to; a private account has none
     if who.get("hd") != STAFF_DOMAIN or who.get("email_verified") is not True or not email.endswith("@" + STAFF_DOMAIN):
-        raise SignInProblem(f"{email or 'That account'} isn’t a Nalo account. Choose your @{STAFF_DOMAIN} one.", started["next"])
+        raise SignInProblem(f"{email or 'This account'} is not a NALO Solutions account. Please use your @{STAFF_DOMAIN} account.", started["next"])
     if not _allowed(email):
-        raise SignInProblem(f"{email} hasn’t been given access to NALO Receipts yet. Ask whoever looks after it.", started["next"])
+        raise SignInProblem(f"{email} does not have access to NALO Receipts. Please contact your administrator.", started["next"])
 
     response = RedirectResponse(started["next"], 303)
     _put(request, response, "nalo-staff", _pack("staff", SESSION_DAYS * 1440, email=email, id=secrets.token_urlsafe(16)), SESSION_DAYS * 1440)
