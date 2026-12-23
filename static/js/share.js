@@ -5,7 +5,10 @@
 
      const share = NaloShare.attach(button, optionsPanel);
      const download = NaloShare.attachDownload(link);
-     share.set(receipt); download.set(receipt);   // { receipt_no, name, amount }
+     share.set(receipt); download.set(receipt);   // { receipt_no, name, amount, code }
+
+   Every link carries the receipt's secret code (signing.py), so a customer can open
+   that one receipt without signing in, and nobody can guess their way to another.
 
    Why the PDF is fetched early: the server takes about a second and a half to
    make it. Fetched as soon as the receipt exists, it is waiting in memory when
@@ -43,8 +46,11 @@
         ? "This browser can share links but not files, so send a link to the PDF instead."
         : "The PDF couldn't be attached just now, so send a link to it instead.";
 
-  const pdfPath = (no) => `/receipts/${encodeURIComponent(no)}/pdf`;
-  const links = (r) => ({ pdf: base + pdfPath(r.receipt_no), check: `${base}/check/${encodeURIComponent(r.receipt_no)}` });
+  const withCode = (path, r) => (r.code ? `${path}?code=${encodeURIComponent(r.code)}` : path);
+  const pdfPath = (r) => withCode(`/receipts/${encodeURIComponent(r.receipt_no)}/pdf`, r);
+  const checkPath = (r) => withCode(`/check/${encodeURIComponent(r.receipt_no)}`, r);
+  const verifyPath = (r) => withCode(`/verify/${encodeURIComponent(r.receipt_no)}`, r);
+  const links = (r) => ({ pdf: base + pdfPath(r), check: base + checkPath(r) });
 
   function message(r, withPdfLink) {
     const { pdf, check } = links(r);
@@ -60,10 +66,11 @@
   const KEEP = 12;             // History can open many receipts; keep only the latest few in memory
 
   // Fetch a receipt's PDF once; a second call while it is on its way waits for the same one
-  function fetchPdf(no) {
+  function fetchPdf(r) {
+    const no = r.receipt_no;
     if (ready.has(no)) return Promise.resolve(ready.get(no));
     if (pending.has(no)) return pending.get(no);
-    const job = fetch(pdfPath(no))
+    const job = fetch(pdfPath(r))
       .then((response) => {
         if (!response.ok) throw new Error(`The PDF answered ${response.status}`);
         return response.blob();
@@ -82,7 +89,7 @@
   // Start fetching in the background. Every device, because Download uses it too.
   function prepare(r) {
     if (!r || !r.receipt_no) return;
-    fetchPdf(r.receipt_no).catch(() => {});   // a failed fetch is handled when Share or Download is tapped
+    fetchPdf(r).catch(() => {});   // a failed fetch is handled when Share or Download is tapped
   }
 
   // ---------- Copy, with a fallback for plain http where the clipboard API is missing ----------
@@ -160,7 +167,7 @@
       if (!file) {
         button.setAttribute("aria-busy", "true");
         try {
-          file = await fetchPdf(no);
+          file = await fetchPdf(receipt);
         } catch {
           file = null;
         }
@@ -271,7 +278,7 @@
         setState("busy");
         announce(`Preparing ${no}.pdf`);
         try {
-          file = await fetchPdf(no);
+          file = await fetchPdf(receipt);
         } catch {
           file = null;
         }
@@ -294,7 +301,7 @@
         receipt = r;
         clearTimeout(doneTimer);
         setState("idle");
-        link.href = pdfPath(r.receipt_no);   // the plain link, for no JavaScript and new tabs
+        link.href = pdfPath(r);   // the plain link, for no JavaScript and new tabs
         link.setAttribute("download", `${r.receipt_no}.pdf`);
       },
     };
@@ -311,5 +318,5 @@
     return shareFirst;
   }
 
-  window.NaloShare = { attach, attachDownload, rank, prepare, shareFirst: fileShare && touch, canSendFile: fileShare };
+  window.NaloShare = { attach, attachDownload, rank, prepare, checkPath, verifyPath, shareFirst: fileShare && touch, canSendFile: fileShare };
 })();

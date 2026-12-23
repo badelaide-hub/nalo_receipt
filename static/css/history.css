@@ -463,3 +463,6 @@ a.pager-step:active { transform: scale(0.97); }
 @media (prefers-reduced-motion: reduce) {
   .ticket.is-paid .ticket-stamp, .ticket-proof .seal[data-state="signing"] .seal-placeholder { animation: none; }
 }
+
+/* "Made by" shows only for receipts made by someone signed in */
+.ticket-details > div[hidden] { display: none; }

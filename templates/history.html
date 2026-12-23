@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="{{ asset('css/app.css') }}">
   <link rel="stylesheet" href="{{ asset('css/seal.css') }}">
   <link rel="stylesheet" href="{{ asset('css/history.css') }}">
+  <script src="{{ asset('js/session.js') }}" defer></script>
   <script src="{{ asset('js/share.js') }}" defer></script>
   <script src="{{ asset('js/history.js') }}" defer></script>
 </head>
@@ -54,6 +55,13 @@
           {% include "partials/history_list.html" %}
         </div>
         <p class="visually-hidden" id="results-status" aria-live="polite"></p>
+        {%- if request.state.email %}
+        <form class="ledger-sign-out" method="post" action="/sign-out">
+          {%- set who = request.state.email.split("@") %}
+          <p>{{ who[0] }}<wbr>@{{ who[1] }}</p>
+          <button type="submit"><svg class="line" aria-hidden="true"><use href="#i-sign-out"/></svg>Sign out</button>
+        </form>
+        {%- endif %}
       </section>
 
       {#- The chosen receipt. On a computer it is this right-hand column. On a
@@ -90,6 +98,7 @@
             <div><dt>For</dt><dd data-t="reason"></dd></div>
             <div><dt>Category</dt><dd><span class="cat-chip"><span class="cat-dot" aria-hidden="true"></span><span data-t="category"></span></span></dd></div>
             <div><dt>Date</dt><dd class="tnum" data-t="date_long"></dd></div>
+            <div id="ticket-maker" hidden><dt>Made by</dt><dd></dd></div>
           </dl>
 
           <div class="ticket-proof">

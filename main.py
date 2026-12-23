@@ -18,7 +18,7 @@ from pathlib import Path
 import qrcode
 import qrcode.image.svg
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, HTMLResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from jinja2 import ChoiceLoader, FileSystemLoader
@@ -43,8 +43,12 @@ import database  # noqa: E402  Isaac: the SQLite file receipts.db
 import receipts  # noqa: E402  Isaac: POST /receipts, GET /receipts/{no}/pdf
 import verify  # noqa: E402  Lawrence: GET /verify/{no}
 import history  # noqa: E402  Karlson: GET /receipts?q=&page=, the History page
+import auth  # noqa: E402  Karlson: staff sign-in, and who may open what
+from signing import check_path  # noqa: E402  Lawrence: the QR code's link, with its secret code
 
+auth.check_settings(BASE_URL)  # a server without staff sign-in stops here
 database.init_db()  # creates the receipts table the first time the app runs
+history.init_makers()  # and the list of who made each receipt
 
 log = logging.getLogger("uvicorn.error")
 
@@ -60,6 +64,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="NALO Receipts", lifespan=lifespan)
+app.middleware("http")(auth.guard)  # every request passes the doorman first
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 
 # Same idea for templates: templates/ first, then standins/templates/.
@@ -126,7 +131,8 @@ def history_page(request: Request, q: str = "", page: str = "1", partial: str = 
 # fast. Pages and receipts are never kept: they always come live from the server.
 # CSS and JS go by their ?v= addresses (asset()), so a changed file is a new entry.
 SHELL_ASSETS = ["css/base.css", "css/app.css", "css/receipt.css", "css/seal.css", "css/form.css",
-                "css/history.css", "js/seal.js", "js/share.js", "js/form.js", "js/history.js", "js/app.js"]
+                "css/history.css", "js/seal.js", "js/session.js", "js/share.js", "js/form.js", "js/history.js",
+                "js/app.js"]
 SHELL_FILES = [f"/static/fonts/Geist-{w}.woff2" for w in ("Regular", "Medium", "SemiBold", "Bold", "ExtraBold")] + [
     "/static/img/nalo-logo.svg", "/static/img/grain.png", "/static/img/icon-32.png",
     "/static/img/icon-192.png", "/static/manifest.webmanifest"]
@@ -157,6 +163,51 @@ def reconnect_page(request: Request):
     return templates.TemplateResponse(request, "reconnect.html")
 
 
+# ---------- Staff sign-in (auth.py decides; these are its pages) ----------
+
+@app.get("/sign-in", response_class=HTMLResponse, include_in_schema=False)
+def sign_in_page(request: Request, next_page: str = Query("/", alias="next"), again: str = ""):
+    next_page = auth.safe_next(next_page)
+    if request.state.staff:   # signed in already, or sign-in is off on this laptop
+        return RedirectResponse(next_page, 303)
+    return templates.TemplateResponse(request, "sign_in.html", {
+        "next": next_page, "again": bool(again), "domain": auth.STAFF_DOMAIN})
+
+
+@app.get("/sign-in/google", include_in_schema=False)
+def sign_in_google(request: Request, next_page: str = Query("/", alias="next")):
+    if request.state.staff:
+        return RedirectResponse(auth.safe_next(next_page), 303)
+    return auth.go_to_google(request, BASE_URL, next_page)
+
+
+@app.get("/sign-in/done", response_class=HTMLResponse, include_in_schema=False)
+def sign_in_done(request: Request):
+    """Google sends people back here."""
+    if request.state.staff:   # Refresh or Back after signing in
+        return RedirectResponse("/", 303)
+    try:
+        return auth.come_back(request, BASE_URL)
+    except auth.SignInProblem as problem:
+        return templates.TemplateResponse(request, "sign_in.html", {
+            "next": problem.next_page, "error": str(problem), "domain": auth.STAFF_DOMAIN}, status_code=403)
+
+
+@app.post("/sign-out", include_in_schema=False)
+def sign_out(request: Request):
+    response = RedirectResponse("/sign-in", 303)
+    auth.sign_out(request, response)
+    return response
+
+
+@app.get("/healthz", include_in_schema=False)
+def healthz():
+    """For the server's own check that the app is up and can reach its database."""
+    with database.get_conn() as conn:
+        conn.execute("SELECT 1 FROM receipts LIMIT 1")
+    return {"ok": True}
+
+
 @app.get("/favicon.ico", include_in_schema=False)
 def favicon():
     return FileResponse(BASE_DIR / "static" / "img" / "icon-32.png", media_type="image/png")
@@ -164,7 +215,8 @@ def favicon():
 
 @app.get("/check/{receipt_no}", response_class=HTMLResponse)
 def check_page(request: Request, receipt_no: str):
-    """Opened by the QR code. The page itself asks GET /verify/{receipt_no}."""
+    """Opened by the QR code. The page itself asks GET /verify/{receipt_no}, passing on
+    the secret code from its own address, so it shows nothing without it."""
     return templates.TemplateResponse(request, "verify.html", {"receipt_no": receipt_no})
 
 
@@ -172,12 +224,12 @@ def check_page(request: Request, receipt_no: str):
 def qr_code(receipt_no: str):
     """The QR code for the form's live receipt once it is signed.
 
-    Opens the same address as the QR on the PDF: BASE_URL/check/{receipt_no}.
+    Opens the same address as the QR on the PDF: BASE_URL/check/{receipt_no}?code=...
     Only well-formed receipt numbers get a code.
     """
     if not re.fullmatch(r"NALO-\d{4,}", receipt_no):
         raise HTTPException(404, "Receipt not found")
-    image = qrcode.make(f"{BASE_URL}/check/{receipt_no}",
+    image = qrcode.make(BASE_URL + check_path(receipt_no),
                         image_factory=qrcode.image.svg.SvgPathFillImage, border=4)
     return Response(image.to_string(), media_type="image/svg+xml")
 

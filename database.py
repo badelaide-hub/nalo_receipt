@@ -1,7 +1,9 @@
+import os
 import sqlite3
 from pathlib import Path
 
-DB_PATH = Path(__file__).parent / "receipts.db"
+# On a server, NALO_DB_PATH points at the folder that is kept and backed up
+DB_PATH = Path(os.environ.get("NALO_DB_PATH") or Path(__file__).parent / "receipts.db")
 
 
 def get_conn():

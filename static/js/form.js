@@ -296,8 +296,8 @@
 
   function showBanner(title, text, kind) {
     banner.hidden = false;
-    banner.classList.toggle("is-offline", kind === "offline");
-    banner.querySelector("use").setAttribute("href", kind === "offline" ? "#i-offline" : "#i-alert");
+    banner.classList.toggle("is-offline", kind === "offline" || kind === "welcome");   // the calm grey look
+    banner.querySelector("use").setAttribute("href", { offline: "#i-offline", welcome: "#i-check" }[kind] || "#i-alert");
     $("#banner-title").textContent = title;
     $("#banner-text").textContent = text;
     // It sits under the button, so bring it into view if it landed below the fold.
@@ -484,10 +484,10 @@
     result.hidden = false;
     result.querySelector('[data-result="summary"]').textContent =
       `Signed and saved for ${inputs.name.value.trim()}, GHS ${amountText}. The download is ready now.`;
-    $("#check-link").href = `/check/${encodeURIComponent(no)}`;
     // Share and Download get the receipt now, and the PDF starts coming in the
     // background, so it is ready by the time anyone taps either.
-    const shared = { receipt_no: no, name: inputs.name.value.trim(), amount: amountText };
+    const shared = { receipt_no: no, code: created.code, name: inputs.name.value.trim(), amount: amountText };
+    $("#check-link").href = NaloShare.checkPath(shared);   // exactly what the customer's QR code opens
     for (const share of shares) share.set(shared);
     for (const download of downloads) download.set(shared);
     $("#preview-actions").hidden = false;
@@ -639,6 +639,12 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
+      if (response.status === 401) {   // signed out: nothing was made. Keep the details, sign in, come back
+        sendFailed();
+        keepDraft();
+        NaloSession.signInAgain();
+        return;
+      }
       if (!response.ok || !body || !body.receipt_no) {
         sendFailed();
         const field = applyServerError(response.status, body);
@@ -660,7 +666,7 @@
 
     let verified = null;
     try {
-      const { response, body } = await fetchJSON(`/verify/${encodeURIComponent(created.receipt_no)}`);
+      const { response, body } = await fetchJSON(NaloShare.verifyPath(created));
       if (response.ok && body) verified = body;
     } catch (error) {
       verified = null;
@@ -692,6 +698,34 @@
     setSending(false);
     setTitle("Receipt preview");
     setSheet(false);
+  }
+
+  // ---------- Signed out half-way: keep what was typed ----------
+  // Only in this tab's own memory (sessionStorage), and only until the page is back.
+  const DRAFT = "nalo-draft";
+  let leaving = false;   // going to sign in on purpose: no "leave this page?" question
+  function keepDraft() {
+    const picked = categoryInputs.find((input) => input.checked);
+    try {
+      sessionStorage.setItem(DRAFT, JSON.stringify({
+        name: inputs.name.value, amount: inputs.amount.value, reason: inputs.reason.value,
+        key: picked ? picked.dataset.key : "", other: otherInput.value,
+      }));
+      leaving = true;
+    } catch { /* no storage: the browser asks before leaving, as usual */ }
+  }
+  function bringBackDraft() {
+    let draft = null;
+    try {
+      draft = JSON.parse(sessionStorage.getItem(DRAFT));
+      sessionStorage.removeItem(DRAFT);
+    } catch { /* nothing kept */ }
+    if (!draft) return false;
+    for (const name of Object.keys(inputs)) inputs[name].value = draft[name] || "";
+    otherInput.value = draft.other || "";
+    const tile = categoryInputs.find((input) => input.dataset.key === draft.key);
+    if (tile) tile.checked = true;
+    return true;
   }
 
   // ---------- Wiring ----------
@@ -782,7 +816,7 @@
   // Warn before leaving with details typed but not yet sent, or while sending.
   window.addEventListener("beforeunload", (event) => {
     const typed = [...Object.values(inputs), otherInput].some((input) => input.value.trim());
-    if (sending || (!composeForm.hidden && typed)) {
+    if (!leaving && (sending || (!composeForm.hidden && typed))) {
       event.preventDefault();
       event.returnValue = "";
     }
@@ -820,6 +854,12 @@
   new ResizeObserver(fitPaper).observe(paper);
   out("date").textContent = todayISO();
   out("stamp-date").textContent = stampDate(todayISO());
+  const cameBack = bringBackDraft();
   updatePreview();
   fitPaper();
+  // After the preview, so the page already leaves room for the floating receipt button
+  if (cameBack) {
+    requestAnimationFrame(() => showBanner("You’re signed in",
+      "Your details are still here and nothing has been sent. Press Generate receipt.", "welcome"));
+  }
 })();

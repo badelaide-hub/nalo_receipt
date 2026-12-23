@@ -70,6 +70,7 @@
       if (q) params.set("q", q);
       if (page > 1) params.set("page", String(page));
       const response = await fetch(`/history?${params}`, { signal: controller.signal, headers: { Accept: "text/html" } });
+      if (response.status === 401) { NaloSession.signInAgain(); return; }   // the sign-in ran out
       if (!response.ok) throw new Error(`The server answered ${response.status}`);
       // Built and escaped by Jinja on the server, so names can't turn into code here
       results.innerHTML = await response.text();
@@ -241,13 +242,17 @@
 
     const values = { ...receipt, date_long: longDate(receipt.date) };
     for (const el of ticket.querySelectorAll("[data-t]")) el.textContent = values[el.dataset.t] ?? "";
+    // Receipts made before staff sign-in have no maker. A long address breaks before its @
+    $("#ticket-maker").hidden = !receipt.made_by;
+    const [who, company] = (receipt.made_by || "").split("@");
+    $("#ticket-maker dd").replaceChildren(who, document.createElement("wbr"), company ? `@${company}` : "");
     const amount = ticket.querySelector(".ticket-amount");
     amount.style.setProperty("--len", String(receipt.amount.length));
     if (stampDate) stampDate.textContent = longDate(receipt.date).toUpperCase();
     detail.dataset.category = receipt.key || "other";
     sheet.dataset.category = receipt.key || "other";
     downloader.set(receipt);
-    $("#ticket-check").href = `/check/${encodeURIComponent(no)}`;
+    $("#ticket-check").href = NaloShare.checkPath(receipt);
     NaloShare.rank(shareButton, download);
     share.set(receipt, { prefetch: false });
 
@@ -258,7 +263,7 @@
     clearTimeout(checkTimer);
     // Arrowing quickly through the list asks the server only for the one they stop on
     checkTimer = setTimeout(() => {
-      check(no);
+      check(receipt);
       NaloShare.prepare(receipt);   // the PDF, ready for Share and Download
     }, quiet ? 180 : 0);
 
@@ -279,10 +284,10 @@
   }
 
   let checking = 0;
-  async function check(no) {
+  async function check(receipt) {
     const token = ++checking;
     try {
-      const response = await fetch(`/verify/${encodeURIComponent(no)}`, { headers: { Accept: "application/json" } });
+      const response = await fetch(NaloShare.verifyPath(receipt), { headers: { Accept: "application/json" } });
       if (token !== checking) return;   // they moved on to another receipt
       if (response.status === 404) {
         seal.dataset.state = "broken";

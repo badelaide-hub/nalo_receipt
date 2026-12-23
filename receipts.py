@@ -4,13 +4,14 @@ import threading
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel
 
 import database
+from history import remember_maker                       # Karlson
 from pdf import make_pdf                                  # Adelaide
-from signing import next_receipt_no, sign_receipt         # Lawrence (contract: signing.py)
+from signing import next_receipt_no, receipt_code, sign_receipt   # Lawrence (contract: signing.py)
 
 router = APIRouter()
 
@@ -67,7 +68,7 @@ def validate(body: ReceiptIn) -> tuple[dict, int]:
 
 
 @router.post("/receipts", status_code=201)
-def create_receipt(body: ReceiptIn):
+def create_receipt(body: ReceiptIn, request: Request):
     clean, pesewas = validate(body)                      # check input
     data = {**clean, "amount": pesewas,                  # contract name: amount, in pesewas
             "date": date.today().isoformat()}            # set the date
@@ -79,7 +80,9 @@ def create_receipt(body: ReceiptIn):
         except sqlite3.IntegrityError:
             raise HTTPException(status_code=500, detail="Receipt number clash, please retry")
     no = data["receipt_no"]
-    return {"receipt_no": no, "pdf_url": f"/receipts/{no}/pdf"}   # reply (the contract)
+    remember_maker(no, request.state.email)              # who was signed in; kept beside the receipt
+    return {"receipt_no": no, "pdf_url": f"/receipts/{no}/pdf",   # reply (the contract)
+            "code": receipt_code(no)}                             # for the links customers get
 
 
 @router.get("/receipts/{receipt_no}/pdf")

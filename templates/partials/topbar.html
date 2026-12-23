@@ -21,6 +21,12 @@
       <svg aria-hidden="true"><use href="#i-history"/></svg><span class="app-nav-label">History</span>
     </a>
   </nav>
+  {#- Tablets and computers; on phones it is at the end of History, where there is room -#}
+  {%- if request.state.email %}
+  <form class="topbar-sign-out" method="post" action="/sign-out">
+    <button type="submit" aria-label="Sign out" title="Signed in as {{ request.state.email }}. Sign out"><svg aria-hidden="true"><use href="#i-sign-out"/></svg></button>
+  </form>
+  {%- endif %}
   </div>
   {%- endif %}
 </header>

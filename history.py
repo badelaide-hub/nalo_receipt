@@ -4,11 +4,16 @@ Karlson's part. Two ways in, one query:
     GET /receipts?q=ama&page=2   JSON, for scripts or a phone app later
     GET /history?q=ama&page=2    the History page (main.py renders it)
 
-Reads Isaac's database through his own database.get_conn(), read only, so his
-file doesn't change. Amounts come out as "200.00", as the contract says.
+Reads Isaac's database through his own database.get_conn(), so his file doesn't
+change. Amounts come out as "200.00", as the contract says.
+
+Also keeps who made each receipt (their Nalo email), in a small table of its own:
+Isaac's table and the six signed fields stay exactly as they were.
 """
 
+import logging
 import re
+import sqlite3
 from contextlib import closing
 from datetime import date, timedelta
 
@@ -16,8 +21,10 @@ from fastapi import APIRouter
 from markupsafe import Markup, escape
 
 import database
+from signing import receipt_code
 
 router = APIRouter()
+log = logging.getLogger("uvicorn.error")
 
 PER_PAGE = 10
 MAX_QUERY = 100
@@ -35,6 +42,32 @@ CATEGORIES = {
     "Airtime": ("airtime", "airtime"), "Voice SMS": ("voice-sms", "voice"),
     "Payments": ("payments", "payments"), "Reseller": ("reseller", "reseller"),
 }
+
+
+def init_makers() -> None:
+    with closing(database.get_conn()) as conn, conn:
+        conn.execute("CREATE TABLE IF NOT EXISTS made_by (receipt_no TEXT PRIMARY KEY, email TEXT NOT NULL)")
+
+
+def remember_maker(receipt_no: str, email: str) -> None:
+    """Called by receipts.py once a receipt is saved. "" when sign-in is off (a laptop).
+
+    The receipt already exists and is signed, so a problem here is logged and never
+    turns into "your receipt was not created".
+    """
+    if not email:
+        return
+    try:
+        with closing(database.get_conn()) as conn, conn:
+            conn.execute("INSERT OR REPLACE INTO made_by VALUES (?, ?)", (receipt_no, email))
+    except sqlite3.Error:
+        log.exception("Could not save who made %s (%s)", receipt_no, email)
+
+
+def maker(receipt_no: str) -> str:
+    with closing(database.get_conn()) as conn:
+        row = conn.execute("SELECT email FROM made_by WHERE receipt_no = ?", (receipt_no,)).fetchone()
+    return row["email"] if row else ""
 
 
 def category_look(category: str) -> tuple[str, str]:
@@ -86,8 +119,8 @@ def list_receipts(q: str = "", page: int = 1, per_page: int = PER_PAGE) -> dict:
         pages = max(1, -(-total // per_page))
         page = min(max(1, page), pages)
         rows = conn.execute(
-            f"""SELECT receipt_no, name, amount_pesewas, category, reason, date
-                FROM receipts {where}
+            f"""SELECT receipt_no, name, amount_pesewas, category, reason, date, email
+                FROM receipts LEFT JOIN made_by USING (receipt_no) {where}
                 ORDER BY receipt_no = ? DESC, id DESC
                 LIMIT ? OFFSET ?""",
             [*values, exact, per_page, (page - 1) * per_page],
@@ -106,7 +139,9 @@ def list_receipts(q: str = "", page: int = 1, per_page: int = PER_PAGE) -> dict:
                 totals[row["date"]] = {"count": row["count"], "amount": money(row["pesewas"])}
     items = [
         {"receipt_no": row["receipt_no"], "name": row["name"], "amount": money(row["amount_pesewas"]),
-         "category": row["category"], "reason": row["reason"], "date": row["date"]}
+         "category": row["category"], "reason": row["reason"], "date": row["date"],
+         "code": receipt_code(row["receipt_no"]),   # for the links Share gives customers
+         "made_by": row["email"] or ""}
         for row in rows
     ]
     return {"items": items, "page": page, "pages": pages, "total": total,
@@ -116,7 +151,8 @@ def list_receipts(q: str = "", page: int = 1, per_page: int = PER_PAGE) -> dict:
 def as_item(row: dict) -> dict:
     """A receipt from database.get_receipt() in the same shape as list_receipts() items."""
     return {"receipt_no": row["receipt_no"], "name": row["name"], "amount": money(row["amount"]),
-            "category": row["category"], "reason": row["reason"], "date": row["date"]}
+            "category": row["category"], "reason": row["reason"], "date": row["date"],
+            "code": receipt_code(row["receipt_no"]), "made_by": maker(row["receipt_no"])}
 
 
 def mark(text: str, q: str) -> Markup:

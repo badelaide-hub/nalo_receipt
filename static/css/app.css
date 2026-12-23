@@ -542,6 +542,85 @@ body:has(.preview.is-open) .install-card { display: none; }
 .reconnect-text { max-width: 46ch; margin-top: 12px; color: var(--ink-soft); line-height: 1.5; text-wrap: pretty; }
 .reconnect-panel .btn { min-width: 132px; margin-top: 28px; }
 
+/* Staff sign-in (sign_in.html): one sentence, one button */
+.sign-in-panel.panel {
+  max-width: 480px;
+  min-height: 0;
+  margin: clamp(0px, 9vh, 96px) auto 0;
+  padding: clamp(28px, 6vw, 48px);
+}
+.sign-in-panel h1 { font-size: clamp(2rem, 7vw, var(--text-2xl)); font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; }
+.sign-in-text { margin-top: 12px; color: var(--ink-soft); line-height: 1.5; text-wrap: pretty; }
+.sign-in-text strong { color: var(--ink); font-weight: 600; }
+.sign-in-error {
+  display: flex;
+  gap: 10px;
+  margin-top: 20px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--invalid-tint);
+  color: #991B1B;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.45;
+}
+.sign-in-error p { min-width: 0; overflow-wrap: anywhere; text-wrap: pretty; }
+.sign-in-error svg { flex: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+/* Google's rules for its button: its own mark, on white, with a clear outline */
+.google-button {
+  width: 100%;
+  min-height: 54px;
+  margin-top: 28px;
+  border-color: #747775;
+  background: var(--white);
+  color: #1F1F1F;
+  font-size: var(--text-base);
+}
+.google-button:hover { border-color: #4A4D4B; background: var(--page); color: #1F1F1F; }
+.google-button svg { width: 20px; height: 20px; }
+.google-button[aria-busy="true"] { cursor: progress; }
+.sign-in-help { margin-top: 20px; color: var(--ink-faint); font-size: var(--text-sm); line-height: 1.45; text-wrap: pretty; }
+
+/* Sign out: a round button at the end of the top bar, or the last line of History on phones */
+.topbar-sign-out button {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--white);
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: background-color var(--fast) var(--ease-out), color var(--fast) var(--ease-out), transform var(--fast) var(--ease-out);
+}
+.topbar-sign-out button:hover { background: var(--blue-tint); color: var(--blue-hover); }
+.topbar-sign-out button:active { transform: scale(0.96); }
+.topbar-sign-out svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ledger-sign-out { display: none; }
+@media (max-width: 599px) {
+  .topbar-sign-out { display: none; }
+  .ledger-sign-out { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 20px; }
+  .ledger-sign-out p { min-width: 0; color: var(--ink-faint); font-size: var(--text-sm); overflow-wrap: anywhere; }
+  .ledger-sign-out button {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: var(--r-pill);
+    background: transparent;
+    color: var(--ink-soft);
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .ledger-sign-out svg { width: 18px; height: 18px; }
+}
+
 /* Reduce motion: the card and guide appear without sliding, the waiting dot stands still */
 @media (prefers-reduced-motion: reduce) {
   .install-card, .install-guide[open] { animation: fade-in 200ms ease; }
