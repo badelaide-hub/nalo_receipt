@@ -30,7 +30,7 @@
       "type": "image/png"
     },
     {
-      "src": "/static/img/icon-maskable-512.png",
+      "src": "/static/img/icon-maskable-512.png?v=2",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

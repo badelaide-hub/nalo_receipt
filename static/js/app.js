@@ -7,8 +7,10 @@
      list). The app never pretends to work without it. form.js waits and sends.
    - Install:
        Android, Windows, ChromeOS, Chrome or Edge on a Mac: the browser's own install
-       prompt, opened by our Install button (beforeinstallprompt). Android then adds
-       the app in the background and says little, so the card stays to say where it is.
+       prompt, opened by our Install button (beforeinstallprompt). On Android, Google
+       builds the app and Google Play adds it in the background. If Play is busy, nothing
+       shows; if Play refuses, a second window offers a plain shortcut. Chrome says
+       "appinstalled" even then (seen in Chrome 145), so the card never claims it worked.
        Samsung's own browser: its installs are widely reported to fail without a word
        (github.com/SamsungInternet/support/issues/123), so the button opens Chrome.
        iPhone and iPad: no prompt exists, so the button opens a short guide to
@@ -102,9 +104,8 @@
     delete root.dataset.install;
   }
 
-  // Android said yes. It adds the app in the background, often only to the list of apps,
-  // and never tells the page if that fails. So: where to look, and what to do if it isn't there.
-  function showAdding(title = "Your phone is adding Receipts", text = "Give it a minute, then look in your list of apps. Not there? Open your browser’s menu and choose Add to Home screen.") {
+  // Android said yes. The page is never told if it fails, so: what may come next, and where to look
+  function showAdding(title = "Your phone is adding Receipts", text = "If another window asks, choose Add to home screen. If not, give it a minute, then look in your list of apps.") {
     withdraw();
     card.classList.add("is-adding");
     cardSays(title, text);
@@ -121,7 +122,7 @@
     // adding it, so don't offer again; a few minutes later, it didn't work, so say that
     if (android && since(ACCEPTED) < 3 * MINUTE) return;
     if (android && since(ACCEPTED) < 60 * MINUTE) {
-      cardSays("Receipts didn’t finish installing", "Try again, or open your browser’s menu and choose Add to Home screen.", "Try again");
+      cardSays("Receipts didn’t finish installing", "Open Google Play, check you’re signed in and let its updates finish. Then try again.", "Try again");
     }
     offer("prompt");
   });

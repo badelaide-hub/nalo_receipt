@@ -79,7 +79,7 @@ NALO Receipts installs on phones and computers and opens from its own icon, with
 
 | Device | How |
 |---|---|
-| Android; Windows, Mac or Linux with Chrome or Edge | Press **Install** (phones: the card at the bottom; computers: **Install app** at the top), then confirm. Android adds it in the background: after a minute, look in the list of apps |
+| Android; Windows, Mac or Linux with Chrome or Edge | Press **Install** (phones: the card at the bottom; computers: **Install app** at the top), then confirm. On Android, Google Play adds it in the background: after a minute, look in the list of apps. If a second window asks, choose **Add to home screen** |
 | Samsung's own browser (Samsung Internet) | Press **Open Chrome** and install from there. Installs from Samsung's browser are [widely reported to fail](https://github.com/SamsungInternet/support/issues/123) |
 | iPhone and iPad | Press **See how** (iPad: **Install app**). Apple has no install prompt, so a short guide shows the steps: **Share**, **Add to Home Screen**, **Add** |
 | Mac with Safari (macOS Sonoma or later) | Press **Install app**. The guide shows **File**, then **Add to Dock** |
@@ -280,6 +280,7 @@ next_receipt_no()           # "NALO-0001"
 sign_receipt(data)          # signature as text
 verify_receipt(data, sig)   # True or False
 make_pdf(data)              # PDF as bytes; takes pesewas, shows 200.00
+kept_pdf(data)              # make_pdf, remembering the last 32 (receipts.py uses this)
 receipt_code(receipt_no)    # the secret code in that receipt's links
 check_path(receipt_no)      # "/check/NALO-0001?code=…", for the QR code
 ```
@@ -287,7 +288,7 @@ check_path(receipt_no)      # "/check/NALO-0001?code=…", for the QR code
 - **Order when creating:** check input → set date → get number → sign → save → reply.
 - **Signed data:** exactly the six receipt fields, as `json.dumps(data, sort_keys=True)`. Signing and verifying must use identical data, or real receipts will show as Invalid.
 - **Routers:** `receipts.py` and `verify.py` each expose a `router` that `main.py` includes.
-- **Errors:** an unknown receipt, or a wrong code, is `404`. Not signed in is `401` (pages go to the sign-in page instead). Bad input is `400` or `422` with a `detail` message. FastAPI's own `detail` can be a list, and the form handles both.
+- **Errors:** an unknown receipt, or a wrong code, is `404`. Not signed in is `401` (pages go to the sign-in page instead). A request sent from another website is `403`, too many failed sign-ins is `429`, and too many PDFs waiting is `503`. Bad input is `400` or `422` with a `detail` message. FastAPI's own `detail` can be a list, and the form handles both.
 
 ---
 
@@ -443,7 +444,7 @@ The team pushes straight to `main`, so `main` is what everyone pulls and what a 
 | A real receipt says *Invalid* | Signing and verifying are not using identical data. Compare the six fields, the amount in pesewas and the date format on both sides |
 | `Address already in use` | Another server is on port 8000. Stop it, or use `--port 8001` |
 | Share shows WhatsApp, Email and Copy link instead of the phone's share drawer | The page is on plain `http`. Use the `https` address (see *Try Share on a phone*) or the live site |
-| Installed on Android, but the icon isn't there | Give it a minute and look in the list of apps, not only the Home Screen. Otherwise open the site in **Chrome**, then its menu, and choose **Add to Home screen** |
+| Installed on Android, but the icon isn't there | Look in the full list of apps, not only the Home Screen. Google Play does the installing, so open it, check a Google account is signed in, let its updates finish and free some space, then install again. To get an icon straight away: Chrome's menu, **Add to Home screen**, **Create shortcut** (opens in Chrome instead of its own window) |
 | No Install button on an Android phone | The page is on plain `http`, the app is already installed, or "Not now" was pressed in the last 14 days |
 | A change doesn't show on a phone | Pages ask for `form.js?v=...` with the time the file last changed, so a reload gets the new copy. If it still looks old, close the tab and open it again |
 
