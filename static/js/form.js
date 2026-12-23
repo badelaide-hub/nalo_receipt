@@ -854,6 +854,22 @@
   new ResizeObserver(fitPaper).observe(paper);
   out("date").textContent = todayISO();
   out("stamp-date").textContent = stampDate(todayISO());
+  // Back from the customer's check page. The browser usually kept this page as it was. If it
+  // didn't, the form would be empty and the new receipt look lost, so open it in History.
+  const MADE = "nalo-just-made";
+  $("#check-link").addEventListener("click", () => {
+    try { sessionStorage.setItem(MADE, new URL($("#check-link").href).pathname.split("/").pop()); } catch { /* no storage: fine */ }
+  });
+  const forgetMade = () => {
+    try { const no = sessionStorage.getItem(MADE); sessionStorage.removeItem(MADE); return no; } catch { return null; }
+  };
+  window.addEventListener("pageshow", (event) => { if (event.persisted) forgetMade(); });
+  const made = forgetMade();
+  if (made && performance.getEntriesByType("navigation")[0]?.type === "back_forward") {
+    location.replace(`/history?open=${encodeURIComponent(made)}`);
+    return;
+  }
+
   const cameBack = bringBackDraft();
   updatePreview();
   fitPaper();
