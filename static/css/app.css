@@ -365,6 +365,11 @@ html {
 .install-sub { margin-top: 2px; font-size: var(--text-xs); line-height: 1.35; color: var(--ink-soft); text-wrap: pretty; }
 .install-go { min-height: 40px; padding: 0 16px; font-size: var(--text-sm); flex: none; }
 .install-go[hidden] { display: none; }
+/* A longer message with a button: the button gets its own row, so the words keep the width */
+.install-card.is-tall { flex-wrap: wrap; }
+.is-tall .install-text { flex-basis: 0; }
+.is-tall .install-close { order: 1; align-self: flex-start; }
+.is-tall .install-go { order: 2; flex: 1 0 100%; min-height: 44px; }
 .install-close {
   display: grid;
   place-items: center;
@@ -388,7 +393,7 @@ body:has(.preview-pill:not(.is-waiting)) .install-card,
 body:has(.preview.is-open) .install-card { display: none; }
 /* History on a phone: room at the bottom so the card never covers the page links */
 @media (max-width: 599px) {
-  .history-page:has(.install-card:not([hidden])) .workspace { padding-bottom: calc(160px + env(safe-area-inset-bottom, 0px)); }
+  .history-page:has(.install-card:not([hidden])) .workspace { padding-bottom: calc(184px + env(safe-area-inset-bottom, 0px)); }
   .topbar-install { display: none !important; }
 }
 

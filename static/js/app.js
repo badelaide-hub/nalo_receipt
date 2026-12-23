@@ -9,6 +9,8 @@
        Android, Windows, ChromeOS, Chrome or Edge on a Mac: the browser's own install
        prompt, opened by our Install button (beforeinstallprompt). Android then adds
        the app in the background and says little, so the card stays to say where it is.
+       Samsung's own browser: its installs are widely reported to fail without a word
+       (github.com/SamsungInternet/support/issues/123), so the button opens Chrome.
        iPhone and iPad: no prompt exists, so the button opens a short guide to
        Share → Add to Home Screen.
        Safari on a Mac (Sonoma and later): a guide to File → Add to Dock.
@@ -29,6 +31,7 @@
   const safariVersion = Number((ua.match(/Version\/(\d+)/) || [])[1] || 0);
   const macSafari = !iOS && /Macintosh/.test(ua) && safariVersion >= 17 && !/Chrome|Chromium|Edg|Firefox|OPR/.test(ua);
   const android = /Android/.test(ua);
+  const samsungBrowser = android && /SamsungBrowser/.test(ua);
   const iosSafari = iOS && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
 
   const live = $("#app-live");
@@ -62,23 +65,32 @@
 
   const SNOOZE = "nalo-install-not-now";
   const SNOOZE_DAYS = 14;
+  const ACCEPTED = "nalo-install-accepted";   // when an Android phone last said yes
+  const MINUTE = 6e4;
   let promptEvent = null;
 
-  function snoozed() {
-    try {
-      return Date.now() - Number(localStorage.getItem(SNOOZE) || 0) < SNOOZE_DAYS * 864e5;
-    } catch {
-      return false;
-    }
+  function since(key) {                    // how long ago, or for ever if never
+    try { return Date.now() - Number(localStorage.getItem(key) || 0); } catch { return Infinity; }
   }
+  function remember(key) {
+    try { localStorage.setItem(key, String(Date.now())); } catch { /* private mode: fine */ }
+  }
+  const snoozed = () => since(SNOOZE) < SNOOZE_DAYS * 864e5;
   function notNow() {
-    try { localStorage.setItem(SNOOZE, String(Date.now())); } catch { /* private mode: fine */ }
+    remember(SNOOZE);
     card.hidden = true;
+  }
+  function cardSays(title, text, button) {
+    card.querySelector(".install-title").textContent = title;
+    card.querySelector(".install-sub").textContent = text;
+    card.querySelector("[data-install]").textContent = button || "";
+    card.querySelector("[data-install]").hidden = !button;
+    card.classList.toggle("is-tall", Boolean(button));
   }
 
   function offer(kind) {
     if (installed()) return;
-    root.dataset.install = kind;           // "prompt", "ios" or "mac": which guide or prompt
+    root.dataset.install = kind;           // "prompt", "samsung", "ios" or "mac": what the button does
     // An iPhone can't be asked to install: the button only shows how, so it says so
     if (kind === "ios") card.querySelector("[data-install]").textContent = "See how";
     topButton.hidden = false;
@@ -95,9 +107,7 @@
   function showAdding(title = "Your phone is adding Receipts", text = "Give it a minute, then look in your list of apps. Not there? Open your browser’s menu and choose Add to Home screen.") {
     withdraw();
     card.classList.add("is-adding");
-    card.querySelector(".install-title").textContent = title;
-    card.querySelector(".install-sub").textContent = text;
-    card.querySelector("[data-install]").hidden = true;
+    cardSays(title, text);
     card.querySelector("[data-not-now]").setAttribute("aria-label", "Close");
     card.hidden = false;
     say(title + ". " + text);
@@ -105,7 +115,14 @@
 
   window.addEventListener("beforeinstallprompt", (event) => {
     event.preventDefault();                // our button opens it, at a moment the person chooses
+    if (samsungBrowser) return;
     promptEvent = event;
+    // The browser only asks while the app isn't there. Just after a yes the phone may still be
+    // adding it, so don't offer again; a few minutes later, it didn't work, so say that
+    if (android && since(ACCEPTED) < 3 * MINUTE) return;
+    if (android && since(ACCEPTED) < 60 * MINUTE) {
+      cardSays("Receipts didn’t finish installing", "Try again, or open your browser’s menu and choose Add to Home screen.", "Try again");
+    }
     offer("prompt");
   });
   window.addEventListener("appinstalled", () => {
@@ -116,6 +133,17 @@
   });
   if (iOS) offer("ios");
   else if (macSafari) offer("mac");
+  else if (samsungBrowser) {
+    cardSays("Install Receipts with Chrome", "Samsung’s browser often can’t finish installing apps.", "Open Chrome");
+    offer("samsung");
+  }
+
+  // Android's own way to open an address in a chosen app; without Chrome, its Play Store page
+  function openChrome() {
+    notNow();                              // Chrome takes it from here
+    const store = encodeURIComponent("https://play.google.com/store/apps/details?id=com.android.chrome");
+    location.href = `intent://${location.host}/#Intent;scheme=${location.protocol.slice(0, -1)};package=com.android.chrome;S.browser_fallback_url=${store};end`;
+  }
 
   async function install() {
     if (promptEvent) {
@@ -129,10 +157,13 @@
         if (android) showAdding("Install from your browser’s menu", "Your browser didn’t open its install window. Open its menu and choose Add to Home screen.");
         return;
       }
-      if (choice.outcome === "accepted") { if (android) showAdding(); else withdraw(); }
+      if (choice.outcome === "accepted") {
+        if (android) { remember(ACCEPTED); showAdding(); } else withdraw();
+      }
       else { notNow(); topButton.hidden = true; }   // the browser offers it again on a later visit
       return;
     }
+    if (root.dataset.install === "samsung") { openChrome(); return; }
     if (root.dataset.install === "ios" || root.dataset.install === "mac") openGuide();
   }
 

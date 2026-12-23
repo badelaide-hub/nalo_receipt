@@ -80,6 +80,7 @@ NALO Receipts installs on phones and computers and opens from its own icon, with
 | Device | How |
 |---|---|
 | Android; Windows, Mac or Linux with Chrome or Edge | Press **Install** (phones: the card at the bottom; computers: **Install app** at the top), then confirm. Android adds it in the background: after a minute, look in the list of apps |
+| Samsung's own browser (Samsung Internet) | Press **Open Chrome** and install from there. Installs from Samsung's browser are [widely reported to fail](https://github.com/SamsungInternet/support/issues/123) |
 | iPhone and iPad | Press **See how** (iPad: **Install app**). Apple has no install prompt, so a short guide shows the steps: **Share**, **Add to Home Screen**, **Add** |
 | Mac with Safari (macOS Sonoma or later) | Press **Install app**. The guide shows **File**, then **Add to Dock** |
 
@@ -442,7 +443,7 @@ The team pushes straight to `main`, so `main` is what everyone pulls and what a 
 | A real receipt says *Invalid* | Signing and verifying are not using identical data. Compare the six fields, the amount in pesewas and the date format on both sides |
 | `Address already in use` | Another server is on port 8000. Stop it, or use `--port 8001` |
 | Share shows WhatsApp, Email and Copy link instead of the phone's share drawer | The page is on plain `http`. Use the `https` address (see *Try Share on a phone*) or the live site |
-| Installed on Android, but the icon isn't there | Give it a minute and look in the list of apps, not only the Home Screen. Otherwise open the browser's menu and choose **Add to Home screen** |
+| Installed on Android, but the icon isn't there | Give it a minute and look in the list of apps, not only the Home Screen. Otherwise open the site in **Chrome**, then its menu, and choose **Add to Home screen** |
 | No Install button on an Android phone | The page is on plain `http`, the app is already installed, or "Not now" was pressed in the last 14 days |
 | A change doesn't show on a phone | Pages ask for `form.js?v=...` with the time the file last changed, so a reload gets the new copy. If it still looks old, close the tab and open it again |
 
