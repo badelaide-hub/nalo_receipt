@@ -1,7 +1,7 @@
 """GET /verify/{receipt_no} (Lawrence's part of the contract).
 
 Loads the receipt from Isaac's database, rebuilds exactly the six signed fields
-and checks the signature. Replies with valid (true or false) and the six fields,
+and checks the signature. Replies with valid (true or false) and the six fields
 the amount shown as "200.00". An unknown receipt is 404. The QR code opens
 /check/{receipt_no} (main.py), whose page asks this address.
 """
