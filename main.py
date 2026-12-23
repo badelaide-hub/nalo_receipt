@@ -49,6 +49,7 @@ from signing import check_path  # noqa: E402  Lawrence: the QR code's link, with
 auth.check_settings(BASE_URL)  # a server without staff sign-in stops here
 database.init_db()  # creates the receipts table the first time the app runs
 history.init_makers()  # and the list of who made each receipt
+auth.init_sign_outs()  # and the sign-ins that were ended
 
 log = logging.getLogger("uvicorn.error")
 
@@ -63,7 +64,10 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="NALO Receipts", lifespan=lifespan)
+# FastAPI's test page (/docs) helps on a laptop. A server doesn't need to describe itself.
+app = FastAPI(title="NALO Receipts", lifespan=lifespan, redoc_url=None,
+              docs_url=None if auth.SIGN_IN_ON else "/docs",
+              openapi_url=None if auth.SIGN_IN_ON else "/openapi.json")
 app.middleware("http")(auth.guard)  # every request passes the doorman first
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 
@@ -190,7 +194,7 @@ def sign_in_done(request: Request):
         return auth.come_back(request, BASE_URL)
     except auth.SignInProblem as problem:
         return templates.TemplateResponse(request, "sign_in.html", {
-            "next": problem.next_page, "error": str(problem), "domain": auth.STAFF_DOMAIN}, status_code=403)
+            "next": problem.next_page, "error": str(problem), "domain": auth.STAFF_DOMAIN}, status_code=problem.status)
 
 
 @app.post("/sign-out", include_in_schema=False)

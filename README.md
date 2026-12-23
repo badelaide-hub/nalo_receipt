@@ -105,9 +105,12 @@ Staff sign in with the Google account behind their `@nalosolutions.com` email (`
 
 - **The secret code.** Receipt numbers count up, so without it a stranger could try `NALO-0001`, `NALO-0002` and so on, and read every customer's details. Each link carries 12 characters that only our signing key can produce (`receipt_code()` in `signing.py`). They are worked out from the number alone, so a receipt changed in the database still opens and shows **Invalid**.
 - **Locked by default.** Every request passes `guard()` in `auth.py`. An address added later is for staff only until someone adds it to `PUBLIC_PATHS`.
+- **Signing out is real.** It cancels the sign-in on the server, so a copied cookie stops working too.
+- **Other websites can't use a signed-in browser** to make receipts, and browsers are told to run only our own scripts.
+- **Floods:** PDFs are made two at a time and the last 32 are remembered; repeated failed sign-ins from one address have to wait 10 minutes.
 - **On your laptop, sign-in is off**, because there are no Google settings. Nothing changes for development. With an `https` `BASE_URL`, or in the Docker image, the app refuses to start without them.
 
-After changing anything about access, run `python test_access.py`.
+After changing anything about access or security, run `python test_access.py`.
 
 ---
 

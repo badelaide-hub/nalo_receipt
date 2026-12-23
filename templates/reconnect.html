@@ -30,7 +30,7 @@
     </section>
   </main>
 
-  <script>
+  <script nonce="{{ request.state.nonce }}">
     (function () {
       var text = document.getElementById("reconnect-text");
       var live = document.getElementById("reconnect-live");

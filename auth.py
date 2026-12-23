@@ -14,6 +14,10 @@ Signing in. Nalo's email runs on Google, so staff use the account they already h
    makes a private Google account with a Nalo-looking address has no company on it.
 4. A signed cookie remembers them for 7 days, then Google is asked again. So someone
    whose Nalo account is closed is out within a week, or at once: see NALO_STAFF_EMAILS.
+   Signing out cancels that sign-in on the server too, so a copied cookie dies with it.
+
+guard() also sends the browser its safety rules, refuses requests made by other
+websites, and makes PDFs two at a time so a flood of downloads can't jam the app.
 
 Settings, from Google Cloud (README, "Put it online"):
     GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
@@ -25,6 +29,7 @@ address (BASE_URL starts with https) or with NALO_SIGN_IN=required, the app refu
 start without them: it can never go online unlocked by accident.
 """
 
+import asyncio
 import base64
 import binascii
 import hashlib
@@ -37,18 +42,23 @@ import secrets
 import time
 import urllib.error
 import urllib.request
-from urllib.parse import quote, urlencode
+from contextlib import closing
+from urllib.parse import quote, urlencode, urlsplit
 
 from fastapi import Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 
-from signing import code_matches
+import database
+from signing import code_matches, secret_for
 
 log = logging.getLogger("uvicorn.error")
 
 STAFF_DOMAIN = "nalosolutions.com"
 SESSION_DAYS = 7
 SIGN_IN_MINUTES = 10       # how long someone may take on Google's page
+FAILED_TRIES = 20          # failed sign-ins from one address in 10 minutes, then it must wait
+PDFS_AT_ONCE = 2           # each takes about a second of hard work; the rest wait their turn
+PDFS_WAITING = 40
 
 GOOGLE_PAGE = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN = "https://oauth2.googleapis.com/token"
@@ -69,9 +79,10 @@ SAFE_NEXT = re.compile(r"/(?:history(?:\?[^\s#]*)?)?")                   # where
 class SignInProblem(Exception):
     """Why someone didn't get in, in words for the sign-in page, and where they were going."""
 
-    def __init__(self, words: str, next_page: str = "/"):
+    def __init__(self, words: str, next_page: str = "/", status: int = 403):
         super().__init__(words)
         self.next_page = next_page
+        self.status = status
 
 
 def check_settings(base_url: str) -> None:
@@ -86,8 +97,10 @@ def check_settings(base_url: str) -> None:
 
 # ---------- Signed cookies: anyone can read them, only this server can write them ----------
 
-# From Google's client secret, so making a new secret signs every device out at once
-_cookie_key = hashlib.sha256(b"nalo receipts cookies " + CLIENT_SECRET.encode()).digest()
+# From two secrets: ours, which never leaves the server, so someone who gets hold of
+# Google's secret still can't write a cookie; and Google's, so making a new one signs
+# every device out at once.
+_cookie_key = hmac.new(secret_for("staff cookies"), CLIENT_SECRET.encode(), "sha256").digest()
 
 
 def _pack(kind: str, minutes: float, **values) -> str:
@@ -123,15 +136,36 @@ def _allowed(email: str) -> bool:
     return email.endswith("@" + STAFF_DOMAIN) and (not STAFF_EMAILS or email in STAFF_EMAILS)
 
 
+# Sign-ins that were ended with Sign out. Kept in memory because every request asks, and
+# in the database so a restart doesn't forget them.
+_signed_out: set[str] = set()
+
+
+def init_sign_outs() -> None:
+    with closing(database.get_conn()) as conn, conn:
+        conn.execute("CREATE TABLE IF NOT EXISTS signed_out (session TEXT PRIMARY KEY, until INTEGER NOT NULL)")
+        conn.execute("DELETE FROM signed_out WHERE until < ?", (int(time.time()),))
+        _signed_out.update(row["session"] for row in conn.execute("SELECT session FROM signed_out"))
+
+
+def _session(request: Request) -> dict | None:
+    session = _unpack("staff", request.cookies.get(_cookie_name(request, "nalo-staff"), ""))
+    return session if session and session.get("id") and session["id"] not in _signed_out else None
+
+
 def staff_email(request: Request) -> str:
     """Who is signed in, or "". The list of allowed people is checked again every time."""
-    if not SIGN_IN_ON:
-        return ""
-    session = _unpack("staff", request.cookies.get(_cookie_name(request, "nalo-staff"), ""))
+    session = _session(request) if SIGN_IN_ON else None
     return session["email"] if session and _allowed(session["email"]) else ""
 
 
 def sign_out(request: Request, response: Response) -> None:
+    """Forget the cookie here, and cancel it on the server in case someone copied it."""
+    session = _session(request)
+    if session:
+        _signed_out.add(session["id"])
+        with closing(database.get_conn()) as conn, conn:
+            conn.execute("INSERT OR IGNORE INTO signed_out VALUES (?, ?)", (session["id"], session["until"]))
     _drop(request, response, "nalo-staff")
 
 
@@ -175,6 +209,26 @@ def _ask_google(code: str, verifier: str, base_url: str) -> dict:
     raise SignInProblem("Google couldn’t confirm it was you. Please try again.")
 
 
+_tries: dict[str, list[float]] = {}     # address -> when its unfinished or failed sign-ins were
+
+
+def _too_many_tries(address: str) -> bool:
+    """Note one more try, and say whether this address has to wait.
+
+    Each try makes our server ask Google, so without this a flood of made-up codes
+    could keep the app busy and make Google turn us away.
+    """
+    since = time.time() - 600
+    if len(_tries) > 5000:      # forget old ones, so a long attack can't fill the memory
+        for old in [key for key, times in list(_tries.items()) if times[-1] < since]:
+            _tries.pop(old, None)
+    recent = [when for when in _tries.get(address, []) if when > since][-FAILED_TRIES:]
+    if len(recent) >= FAILED_TRIES:
+        return True
+    _tries[address] = recent + [time.time()]
+    return False
+
+
 def come_back(request: Request, base_url: str) -> Response:
     """Google sent them back. Check everything, then sign them in or say why not."""
     started = _unpack("sign-in", request.cookies.get(_cookie_name(request, "nalo-sign-in"), ""))
@@ -184,7 +238,11 @@ def come_back(request: Request, base_url: str) -> Response:
     if asked.get("error") or not asked.get("code"):
         raise SignInProblem("You didn’t finish signing in with Google. Please try again.", started["next"])
 
+    address = request.client.host if request.client else ""
+    if _too_many_tries(address):
+        raise SignInProblem("Too many sign-ins failed from here. Please wait 10 minutes and try again.", started["next"], 429)
     who = _ask_google(asked["code"], started["verifier"], base_url)
+    _tries.pop(address, None)       # Google knew them: start counting again from nothing
     if (who.get("iss") not in GOOGLE_NAMES or who.get("aud") != CLIENT_ID or who.get("nonce") != started["nonce"]
             or float(who.get("exp", 0)) < time.time()):
         raise SignInProblem("Google couldn’t confirm it was you. Please try again.")
@@ -196,7 +254,7 @@ def come_back(request: Request, base_url: str) -> Response:
         raise SignInProblem(f"{email} hasn’t been given access to NALO Receipts yet. Ask whoever looks after it.", started["next"])
 
     response = RedirectResponse(started["next"], 303)
-    _put(request, response, "nalo-staff", _pack("staff", SESSION_DAYS * 1440, email=email), SESSION_DAYS * 1440)
+    _put(request, response, "nalo-staff", _pack("staff", SESSION_DAYS * 1440, email=email, id=secrets.token_urlsafe(16)), SESSION_DAYS * 1440)
     _drop(request, response, "nalo-sign-in")
     return response
 
@@ -208,9 +266,18 @@ def _wants_page(request: Request) -> bool:
             and "partial" not in request.query_params)      # ?partial=1 is history.js asking, not a person
 
 
+def _from_another_site(request: Request) -> bool:
+    """A form or script on someone else's website, using our staff's signed-in browser."""
+    origin = request.headers.get("origin")      # browsers add it themselves; a page can't fake it
+    return (request.method not in ("GET", "HEAD", "OPTIONS") and origin is not None
+            and urlsplit(origin).netloc != request.headers.get("host"))
+
+
 def _refusal(request: Request) -> Response | None:
     """None if this visitor may go on, otherwise the answer to give instead."""
     path = request.scope["path"]
+    if _from_another_site(request):
+        return JSONResponse({"detail": "This was sent from another website, so it was refused."}, 403)
     if path in PUBLIC_PATHS or path.startswith("/static/") or CHECK_PAGE.fullmatch(path):
         return None
     if request.state.staff:
@@ -228,13 +295,46 @@ def _refusal(request: Request) -> Response | None:
     return JSONResponse({"detail": "Sign in to continue."}, 401)
 
 
+_pdf_desk = asyncio.Semaphore(PDFS_AT_ONCE)
+_pdfs_asked = 0
+
+
+async def _take_turns(request: Request, call_next) -> Response:
+    """PDFs two at a time. Waiting here costs nothing, so every other page stays quick."""
+    global _pdfs_asked
+    if _pdfs_asked >= PDFS_AT_ONCE + PDFS_WAITING:
+        return JSONResponse({"detail": "Too many downloads right now. Please try again in a minute."}, 503,
+                            headers={"Retry-After": "60"})
+    _pdfs_asked += 1
+    try:
+        async with _pdf_desk:
+            return await call_next(request)
+    finally:
+        _pdfs_asked -= 1
+
+
+def _browser_rules(nonce: str) -> str:
+    """Content-Security-Policy: run our own scripts only, load nothing from outside.
+
+    If a receipt's text ever did get into a page as code, the browser would refuse to
+    run it. A script written inside a page needs this answer's one-time nonce.
+    """
+    return (f"default-src 'self'; script-src 'self' 'nonce-{nonce}'; style-src 'self' 'unsafe-inline'; "
+            "img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+
+
 async def guard(request: Request, call_next) -> Response:
     request.state.email = staff_email(request)                      # "" when sign-in is off
     request.state.staff = bool(request.state.email) or not SIGN_IN_ON
-    response = _refusal(request) or await call_next(request)
-
+    request.state.nonce = secrets.token_urlsafe(16)                 # pages put it on their own <script>
     path = request.scope["path"]
+    forward = _take_turns if path.endswith("/pdf") else lambda request, call_next: call_next(request)
+    response = _refusal(request) or await forward(request, call_next)
+
     headers = response.headers
+    if path != "/docs":                                             # FastAPI's test page, laptops only
+        headers.setdefault("Content-Security-Policy", _browser_rules(request.state.nonce))
+    headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
     headers.setdefault("X-Content-Type-Options", "nosniff")
     headers.setdefault("X-Frame-Options", "DENY")                   # no other site can show the app inside itself
     headers.setdefault("Referrer-Policy", "same-origin")            # a receipt's secret link is never told to other sites

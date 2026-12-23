@@ -131,7 +131,7 @@
     <p class="help" id="help">Compare these details with the paper. A real NALO receipt shows the same number, name, amount and date.</p>
   </main>
 
-  <script>
+  <script nonce="{{ request.state.nonce }}">
     document.addEventListener("DOMContentLoaded", async () => {
       const sheet = document.getElementById("sheet");
       const no = sheet.dataset.receipt;

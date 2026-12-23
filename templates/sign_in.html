@@ -44,7 +44,7 @@
     </section>
   </main>
 
-  <script>
+  <script nonce="{{ request.state.nonce }}">
     (function () {
       var button = document.getElementById("google-button");
       var label = document.getElementById("google-label");

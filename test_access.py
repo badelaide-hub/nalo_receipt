@@ -9,6 +9,7 @@ stand-in here, so it proves our checks, not Google's own page.
 """
 
 import base64
+import hmac
 import json
 import os
 import sqlite3
@@ -29,6 +30,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 import auth  # noqa: E402
 import main  # noqa: E402
+import pdf  # noqa: E402
 import signing  # noqa: E402
 
 PAGE = {"Accept": "text/html,application/xhtml+xml"}
@@ -167,8 +169,57 @@ check("history.js gets a 401, not the sign-in page", stranger.get("/history?part
 check("customers' pages are never kept by the browser", staff.get("/history", headers=PAGE).headers["cache-control"] == "no-store")
 
 print("After signing out, and after tampering")
+cookie_before = staff.cookies["__Host-nalo-staff"]
 r = staff.post("/sign-out")
 check("signing out locks the app", staff.get("/history", headers=PAGE).status_code == 303, r.status_code)
+copied = visitor()
+copied.cookies.set("__Host-nalo-staff", cookie_before)
+check("a copied cookie dies with the sign-out", copied.get("/", headers=PAGE).status_code == 303)
+auth._signed_out.clear()
+auth.init_sign_outs()
+check("and stays dead after a restart", copied.get("/", headers=PAGE).status_code == 303)
+
+print("Attacks")
+sign_in(staff)
+for origin in ("https://evil.example", "https://other.nalosolutions.com", "null"):
+    r = staff.post("/receipts", json=AMA, headers={"Origin": origin})
+    check(f"a page on {origin} can't make a receipt with our staff's browser", r.status_code == 403, r.status_code)
+r = staff.post("/receipts", json={**AMA, "name": "Ama\u200b \u202e00.005\x00\n Mensah"}, headers={"Origin": "https://receipts.test"})
+check("our own page can", r.status_code == 201, r.text)
+check("invisible characters are taken out", staff.get("/receipts").json()["items"][0]["name"] == "Ama 00.005 Mensah")
+r = staff.post("/receipts", content=json.dumps({**AMA, "name": "\ud800"}), headers={"Content-Type": "application/json"})
+check("a broken character is refused, not a crash", r.status_code == 422, r.status_code)
+page = staff.get("/sign-in/done", headers=PAGE, follow_redirects=True)
+policy = page.headers["content-security-policy"]
+check("the browser is told to run only our scripts", "script-src 'self' 'nonce-" in policy and "unsafe-inline" not in policy.split("style-src")[0] and "default-src 'self'" in policy, policy)
+signing_in = stranger.get("/sign-in", headers=PAGE)
+nonce_used = signing_in.text.split('nonce="')[1].split('"')[0]
+check("the page's own script carries this answer's nonce", f"'nonce-{nonce_used}'" in signing_in.headers["content-security-policy"])
+check("and it is new every time", signing_in.headers["content-security-policy"] != stranger.get("/sign-in", headers=PAGE).headers["content-security-policy"])
+check("the server doesn't describe itself", all(staff.get(p).status_code == 404 for p in ("/docs", "/redoc", "/openapi.json")))
+real_key, auth._cookie_key = auth._cookie_key, hmac.new(b"", b"made-up-for-this-test", "sha256").digest()
+written = auth._pack("staff", 60, email="ama@nalosolutions.com", id="x")
+auth._cookie_key = real_key
+thief = visitor()
+thief.cookies.set("__Host-nalo-staff", written)
+check("Google's secret alone can't write a sign-in", thief.get("/", headers=PAGE).status_code == 303)
+
+
+def google_refuses(code, verifier, base_url):
+    raise auth.SignInProblem("no")
+
+
+flood = visitor()
+state = parse_qs(urlsplit(flood.get("/sign-in/google").headers["location"]).query)["state"][0]
+auth._ask_google = google_refuses
+answers = [flood.get("/sign-in/done", params={"code": "junk", "state": state}).status_code for _ in range(auth.FAILED_TRIES + 5)]
+check("a flood of failed sign-ins has to wait", answers == [403] * auth.FAILED_TRIES + [429] * 5, answers)
+auth._tries.clear()
+pdf._make_once.cache_clear()
+for _ in range(5):
+    stranger.get(f"/receipts/{no}/pdf", params={"code": code})
+check("asking for one receipt's PDF 5 times makes it once", pdf._make_once.cache_info().misses == 1, pdf._make_once.cache_info())
+
 with sqlite3.connect(os.environ["NALO_DB_PATH"]) as conn:
     conn.execute("UPDATE receipts SET amount_pesewas = 900000 WHERE receipt_no = ?", (no,))
 r = stranger.get(f"/verify/{no}", params={"code": code})
