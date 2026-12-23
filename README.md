@@ -226,6 +226,7 @@ nalo_receipt/
 ├── deploy/Caddyfile.example The web server's part: https
 └── tools/
     ├── backup.py            Copies the receipts and the signing key, checked, every day
+    ├── start_fresh.py       Clears the test receipts, so the next one is NALO-0001
     ├── make_seal.py         Draws the seal's curved text as shapes, so it looks the same everywhere
     ├── make_stamp.py        Draws the worn PAID date stamp the same way (fixed seed, so every receipt matches)
     └── render_samples.py    Makes sample PDFs (normal, very long text, unknown category)
@@ -410,6 +411,34 @@ scp -r user@server:nalo_receipt/data/backups ./nalo-backups
 ```
 
 To restore: `docker compose stop`, copy `receipts.db` and `signing.key` from one day's folder into `data/`, then `docker compose up -d`.
+
+### Clearing the test receipts, and the official start
+
+Both show what will go, ask you to type `START FRESH`, and keep a checked copy in `data/cleared/` before anything is deleted. Staff accounts are not touched: they live with Google. The next receipt is `NALO-0001` again. Run them in the app's folder on the server.
+
+**While still testing:**
+
+```bash
+docker exec -it nalo-receipts python tools/start_fresh.py
+```
+
+**Once, on the day it goes into official use.** This also retires the signing key. A QR code's secret is made from the receipt number and the key, so with the old key the QR on a sample `NALO-0001` would open the first real customer's receipt. First put the final address and a new Google client secret in `.env`. Then, one at a time:
+
+```bash
+docker compose stop app
+```
+
+```bash
+docker compose run --rm --no-deps app python tools/start_fresh.py --new-key
+```
+
+```bash
+docker compose up -d
+```
+
+Samples then show **Receipt not found**, and staff sign in once more. **Never do this after real receipts exist:** customers' QR codes would stop working. If it was a mistake, restore the copy like any backup.
+
+On a laptop: `python tools/start_fresh.py`.
 
 ### Updating, and closing access
 

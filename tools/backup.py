@@ -29,10 +29,9 @@ FOLDER = Path(os.environ.get("NALO_BACKUP_DIR") or DB.parent / "backups")
 KEEP = 30
 
 
-def back_up() -> str:
+def copy_to(new: Path) -> int:
+    """Copy the receipts and the key into this new folder, checked. Says how many receipts."""
     os.umask(0o077)   # only this user can read the copies
-    new = FOLDER / f".making-{date.today()}"
-    shutil.rmtree(new, ignore_errors=True)
     new.mkdir(parents=True)
     # mode=ro: a wrong path is an error, never a new, empty "backup"
     with closing(sqlite3.connect(f"file:{DB}?mode=ro", uri=True)) as live, closing(sqlite3.connect(new / "receipts.db")) as copy:
@@ -44,6 +43,13 @@ def back_up() -> str:
         shutil.copy2(KEY, new / "signing.key")
     elif not os.environ.get("NALO_SIGNING_KEY"):
         raise RuntimeError(f"the signing key is missing: {KEY}")
+    return count
+
+
+def back_up() -> str:
+    new = FOLDER / f".making-{date.today()}"
+    shutil.rmtree(new, ignore_errors=True)
+    count = copy_to(new)
     done = FOLDER / str(date.today())
     shutil.rmtree(done, ignore_errors=True)   # an earlier one from today
     new.rename(done)

@@ -13,6 +13,7 @@ __pycache__/
 .env
 data/
 backups/
+cleared/
 
 # Receipts made while testing
 *.pdf
