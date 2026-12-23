@@ -364,6 +364,7 @@ html {
 .install-title { font-size: var(--text-md); font-weight: 700; line-height: 1.25; }
 .install-sub { margin-top: 2px; font-size: var(--text-xs); line-height: 1.35; color: var(--ink-soft); text-wrap: pretty; }
 .install-go { min-height: 40px; padding: 0 16px; font-size: var(--text-sm); flex: none; }
+.install-go[hidden] { display: none; }
 .install-close {
   display: grid;
   place-items: center;
@@ -381,13 +382,13 @@ html {
 .install-close svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 /* The card is for phones only, and steps aside whenever the receipt needs the space:
    while typing, once the receipt pill shows, and while the receipt sheet is open */
-@media (min-width: 600px) { .install-card { display: none !important; } }
+@media (min-width: 600px) { .install-card:not(.is-adding) { display: none !important; } }
 .is-typing .install-card,
 body:has(.preview-pill:not(.is-waiting)) .install-card,
 body:has(.preview.is-open) .install-card { display: none; }
 /* History on a phone: room at the bottom so the card never covers the page links */
 @media (max-width: 599px) {
-  .history-page:has(.install-card:not([hidden])) .workspace { padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px)); }
+  .history-page:has(.install-card:not([hidden])) .workspace { padding-bottom: calc(160px + env(safe-area-inset-bottom, 0px)); }
   .topbar-install { display: none !important; }
 }
 
@@ -428,6 +429,8 @@ body:has(.preview.is-open) .install-card { display: none; }
 }
 .guide-close:hover { background: var(--page); color: var(--ink); }
 .guide-close svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.guide-lead { margin-top: 16px; color: var(--ink-soft); line-height: 1.45; }
+.guide-lead + .guide-steps.guide-steps { margin-top: 14px; }
 .guide-steps { display: grid; gap: 4px; margin: 22px 0 0; padding: 0; list-style: none; counter-reset: step; }
 .guide-steps li {
   display: grid;

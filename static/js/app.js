@@ -7,7 +7,8 @@
      list). The app never pretends to work without it. form.js waits and sends.
    - Install:
        Android, Windows, ChromeOS, Chrome or Edge on a Mac: the browser's own install
-       prompt, opened by our Install button (beforeinstallprompt).
+       prompt, opened by our Install button (beforeinstallprompt). Android then adds
+       the app in the background and says little, so the card stays to say where it is.
        iPhone and iPad: no prompt exists, so the button opens a short guide to
        Share → Add to Home Screen.
        Safari on a Mac (Sonoma and later): a guide to File → Add to Dock.
@@ -27,6 +28,7 @@
   const iOS = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
   const safariVersion = Number((ua.match(/Version\/(\d+)/) || [])[1] || 0);
   const macSafari = !iOS && /Macintosh/.test(ua) && safariVersion >= 17 && !/Chrome|Chromium|Edg|Firefox|OPR/.test(ua);
+  const android = /Android/.test(ua);
   const iosSafari = iOS && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
 
   const live = $("#app-live");
@@ -77,6 +79,8 @@
   function offer(kind) {
     if (installed()) return;
     root.dataset.install = kind;           // "prompt", "ios" or "mac": which guide or prompt
+    // An iPhone can't be asked to install: the button only shows how, so it says so
+    if (kind === "ios") card.querySelector("[data-install]").textContent = "See how";
     topButton.hidden = false;
     if (!snoozed()) card.hidden = false;
   }
@@ -86,6 +90,19 @@
     delete root.dataset.install;
   }
 
+  // Android said yes. It adds the app in the background, often only to the list of apps,
+  // and never tells the page if that fails. So: where to look, and what to do if it isn't there.
+  function showAdding(title = "Your phone is adding Receipts", text = "Give it a minute, then look in your list of apps. Not there? Open your browser’s menu and choose Add to Home screen.") {
+    withdraw();
+    card.classList.add("is-adding");
+    card.querySelector(".install-title").textContent = title;
+    card.querySelector(".install-sub").textContent = text;
+    card.querySelector("[data-install]").hidden = true;
+    card.querySelector("[data-not-now]").setAttribute("aria-label", "Close");
+    card.hidden = false;
+    say(title + ". " + text);
+  }
+
   window.addEventListener("beforeinstallprompt", (event) => {
     event.preventDefault();                // our button opens it, at a moment the person chooses
     promptEvent = event;
@@ -93,6 +110,7 @@
   });
   window.addEventListener("appinstalled", () => {
     promptEvent = null;
+    if (android) { showAdding(); return; }
     withdraw();
     say("Installed. Open NALO Receipts from your Home Screen or your apps.");
   });
@@ -103,9 +121,15 @@
     if (promptEvent) {
       const event = promptEvent;
       promptEvent = null;                  // a prompt can only be shown once
-      event.prompt();
-      const choice = await event.userChoice;
-      if (choice.outcome === "accepted") withdraw();
+      let choice;
+      try {
+        await event.prompt();
+        choice = await event.userChoice;
+      } catch {                            // the browser wouldn't show its prompt: say how to do it by hand
+        if (android) showAdding("Install from your browser’s menu", "Your browser didn’t open its install window. Open its menu and choose Add to Home screen.");
+        return;
+      }
+      if (choice.outcome === "accepted") { if (android) showAdding(); else withdraw(); }
       else { notNow(); topButton.hidden = true; }   // the browser offers it again on a later visit
       return;
     }
@@ -124,7 +148,10 @@
 
   topButton.addEventListener("click", install);
   card.querySelector("[data-install]").addEventListener("click", install);
-  card.querySelector("[data-not-now]").addEventListener("click", notNow);
+  card.querySelector("[data-not-now]").addEventListener("click", () => {
+    if (card.classList.contains("is-adding")) card.hidden = true;
+    else notNow();
+  });
   for (const button of guide.querySelectorAll("[data-close]")) button.addEventListener("click", closeGuide);
   guide.addEventListener("click", (event) => { if (event.target === guide) closeGuide(); });   // a tap outside
 })();
