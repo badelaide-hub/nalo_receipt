@@ -84,6 +84,8 @@ NALO Receipts installs on phones and computers and opens from its own icon, with
 | iPhone and iPad | Press **See how** (iPad: **Install app**). Apple has no install prompt, so a short guide shows the steps: **Share**, **Add to Home Screen**, **Add** |
 | Mac with Safari (macOS Sonoma or later) | Press **Install app**. The guide shows **File**, then **Add to Dock** |
 
+When the installed app opens, a short intro plays: the NALO disc unfolds into a receipt, which is signed, sealed and opens into the app. A tap skips it, it plays once per opening, and never with "reduce motion" on. To see it in a browser, add `?intro` to the address (`templates/partials/intro.html`, `static/css/intro.css`).
+
 "Not now" hides the phone card for 14 days. Installing with the prompt needs `https`, or `localhost` on the same computer.
 
 **It needs the internet, and says so.** A receipt is only real once the server has signed it, so the app never pretends to work without a connection:

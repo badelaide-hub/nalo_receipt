@@ -1,0 +1,147 @@
+/* The app's intro (templates/partials/intro.html): the life of a receipt in two and a half
+   seconds. Loaded by app_head.html; nothing here shows unless <html> has "has-intro".
+     0-560      a comet of Nalo's colours spirals in around the logo
+     560-980    the logo's white disc unfolds into a small receipt, the orange dot pulling it down
+     1020-1440  the dot signs it
+     1440-1760  the dot jumps to the corner and becomes the seal
+     1860-2330  the receipt opens into the app: the sheet lands exactly on the page's own panel
+   Mostly transform and opacity, which a cheap phone's graphics chip handles alone. Only the
+   small receipt's outline, the ink line and the dot's path are redrawn, and they are small. */
+.app-intro { display: none; }
+.has-intro .install-card { display: none; }   /* it slides in once the app is open */
+
+.has-intro .app-intro {
+  --turn: cubic-bezier(0.65, 0, 0.35, 1);
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow: hidden;
+  perspective: 900px;
+  cursor: pointer;
+}
+.intro-blue { position: absolute; inset: 0; background: var(--field-blue); animation: intro-out 700ms ease 80ms both; }
+.intro-stage { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-style: preserve-3d; }
+@media (min-width: 900px) and (min-height: 640px) { .intro-stage { transform: scale(1.3); } }
+
+/* ---- The comet ---- */
+.intro-plane, .intro-spin, .intro-tail, .intro-arm, .intro-face { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.intro-plane, .intro-spin, .intro-arm { transform-style: preserve-3d; }
+.intro-plane { animation: intro-dive 560ms cubic-bezier(0.25, 0.6, 0.35, 1) both; }
+@keyframes intro-dive {
+  from { transform: rotateZ(-24deg) rotateX(66deg) scale(3); }
+  to { transform: rotateZ(0deg) rotateX(0deg) scale(0.625); }
+}
+.intro-spin { animation: intro-spin 560ms cubic-bezier(0.3, 0.4, 0.4, 1) both; }
+@keyframes intro-spin { from { transform: rotateZ(-300deg); } to { transform: rotateZ(90deg); } }
+/* Five ribbons, each a ring that fades out behind the dot at its own length */
+.intro-tail { left: -150px; top: -150px; width: 300px; height: 300px; animation: intro-in 90ms ease both, intro-out 200ms ease 430ms forwards; }
+.intro-tail i {
+  position: absolute;
+  inset: var(--in);
+  border-radius: 50%;
+  background: conic-gradient(from 90deg, transparent var(--from), var(--c) 100%);
+  -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 7.5px), #000 calc(100% - 6.5px), #000 calc(100% - 1px), transparent 100%);
+  mask: radial-gradient(closest-side, transparent calc(100% - 7.5px), #000 calc(100% - 6.5px), #000 calc(100% - 1px), transparent 100%);
+}
+.intro-tail i:nth-child(1) { --in: 0px;  --c: var(--field-sky);      --from: 58%; }
+.intro-tail i:nth-child(2) { --in: 6px;  --c: var(--white);          --from: 42%; }
+.intro-tail i:nth-child(3) { --in: 12px; --c: var(--orange);         --from: 20%; }
+.intro-tail i:nth-child(4) { --in: 18px; --c: var(--field-amber);    --from: 36%; }
+.intro-tail i:nth-child(5) { --in: 24px; --c: var(--field-coral);    --from: 54%; }
+.intro-arm { transform: translateX(135px); }
+
+/* The orange dot, with a soft glow drawn as a picture so it is never cut off */
+.intro-dot {
+  position: absolute;
+  left: -48px; top: -48px;
+  width: 96px; height: 96px;
+  background: radial-gradient(closest-side, var(--orange) 35%, rgba(255, 129, 44, 0.42) 37%, rgba(255, 129, 44, 0) 100%);
+}
+.intro-arm .intro-dot { animation: intro-in 90ms ease both, intro-out 1ms linear 560ms forwards; }
+
+/* ---- The receipt ---- */
+.intro-receipt { position: absolute; left: -115px; top: -96px; width: 230px; height: 320px; animation: intro-rise 420ms var(--turn) 560ms both, intro-press 260ms ease 1600ms forwards; }
+@keyframes intro-rise { from { transform: none; } to { transform: translateY(-64px) rotate(-3deg); } }
+@keyframes intro-press {
+  0% { transform: translateY(-64px) rotate(-3deg); }
+  35% { transform: translateY(-60px) rotate(0.8deg) scale(0.965); }
+  100% { transform: translateY(-64px) rotate(0deg); }
+}
+.intro-disc-shadow, .intro-paper-shadow { position: absolute; box-shadow: 0 18px 46px rgba(15, 30, 90, 0.3); }
+.intro-disc-shadow { left: 45px; top: 26px; width: 140px; height: 140px; border-radius: 50%; animation: intro-out 200ms ease 560ms both; }
+.intro-paper-shadow { inset: 0; border-radius: 16px; animation: intro-in 260ms ease 760ms both; }
+.intro-paper { position: absolute; inset: 0; background: var(--white); animation: intro-unfold 420ms var(--turn) 560ms both; }
+@keyframes intro-unfold {
+  from { clip-path: inset(26px 45px 154px 45px round 70px); }   /* exactly the white disc */
+  to { clip-path: inset(0 0 0 0 round 16px); }
+}
+.intro-print { position: absolute; inset: 0; }
+/* A white edge all round, so the paper stands out from the same colours behind it */
+.intro-band { position: absolute; inset: 6px 6px auto; height: 52px; border-radius: 11px 11px 0 0; clip-path: polygon(0 0, 100% 0, 100% 68%, 0 100%); animation: intro-in 200ms ease 640ms both; }
+.intro-logo { position: absolute; left: 65px; top: 82px; width: 100px; height: auto; }
+.intro-line { position: absolute; left: 22px; height: 7px; border-radius: 4px; background: #D9DEE6; transform-origin: left; animation: intro-print 240ms var(--ease-out) both; }
+@keyframes intro-print { from { transform: scaleX(0); } }
+.intro-amount { left: 22px; right: 22px; top: 130px; height: 44px; border-radius: 9px; background: var(--blue-tint); animation-delay: 700ms; }
+.intro-ghs { position: absolute; left: 34px; top: 130px; font-size: 15px; font-weight: 800; line-height: 44px; letter-spacing: -0.02em; animation: intro-in 160ms ease 780ms both; }
+.intro-figure { left: 72px; top: 147px; width: 84px; height: 11px; border-radius: 6px; background: var(--blue); animation-delay: 800ms; }
+.intro-l1 { top: 190px; width: 48px; animation-delay: 810ms; }
+.intro-l2 { top: 190px; left: 92px; width: 98px; background: #AEB6C2; animation-delay: 830ms; }
+.intro-l3 { top: 209px; width: 36px; animation-delay: 860ms; }
+.intro-l4 { top: 209px; left: 92px; width: 72px; background: #AEB6C2; animation-delay: 880ms; }
+.intro-l5 { top: 296px; width: 112px; height: 1.5px; animation-delay: 920ms; }
+
+/* The signature: the ink is drawn along the same line the dot travels, at the same pace */
+.intro-ink { position: absolute; inset: 0; fill: none; stroke: var(--blue); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 1.1; animation: intro-ink 420ms var(--turn) 1020ms both; }
+@keyframes intro-ink { from { stroke-dashoffset: 1.05; } to { stroke-dashoffset: 0; } }
+
+/* The dot's whole journey is one line: down with the paper, over to the signature, along it,
+   then a jump to the corner. The percentages are where each part ends on that line. */
+.intro-pen {
+  position: absolute; left: 0; top: 0; width: 0; height: 0;
+  offset-path: path("M115 180 C115 226 115 272 115 318 C115 340 34 322 26 284 C32 256 45 243 44 260 C43 276 34 292 42 285 C53 274 57 249 66 250 C75 251 60 288 70 284 C79 280 82 262 90 264 C98 266 86 285 96 282 C104 279 110 259 117 265 C124 271 108 287 134 277 C150 226 178 214 178 262");
+  offset-rotate: 0deg;
+  animation: intro-ride 420ms var(--turn) 560ms both, intro-reach 100ms ease 940ms forwards,
+             intro-sign 420ms var(--turn) 1020ms forwards, intro-jump 170ms cubic-bezier(0.5, 0, 0.8, 0.6) 1450ms forwards;
+}
+@keyframes intro-ride { from { offset-distance: 0%; } to { offset-distance: 22.52%; } }
+@keyframes intro-reach { from { offset-distance: 22.52%; } to { offset-distance: 40.66%; } }
+@keyframes intro-sign { from { offset-distance: 40.66%; } to { offset-distance: 84.78%; } }
+@keyframes intro-jump { from { offset-distance: 84.78%; } to { offset-distance: 100%; } }
+.intro-pen .intro-dot { animation: intro-in 1ms linear 558ms both, intro-pen-size 420ms ease 560ms both, intro-out 1ms linear 1625ms forwards; }
+@keyframes intro-pen-size { from { transform: scale(0.625); } to { transform: scale(0.44); } }
+@supports not (offset-path: path("M0 0 L1 1")) { .intro-pen { display: none; } }
+
+/* The seal lands where the dot lands, and sends one ring of light outwards */
+.intro-seal { position: absolute; left: 143px; top: 227px; width: 70px; height: 70px; animation: intro-stamp 200ms cubic-bezier(0.2, 0.9, 0.3, 1.2) 1610ms both; }
+@keyframes intro-stamp { from { opacity: 0; transform: scale(1.7) rotate(-24deg); } 40% { opacity: 1; } to { opacity: 1; transform: none; } }
+.intro-wave {
+  position: absolute; left: -287px; top: -248px; width: 700px; height: 700px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, transparent 70%, rgba(255, 255, 255, 0.75) 88%, transparent 100%);
+  animation: intro-wave 620ms cubic-bezier(0.22, 1, 0.36, 1) 1660ms both;
+}
+@keyframes intro-wave { from { opacity: 0; transform: scale(0.08); } 15% { opacity: 1; } to { opacity: 0; transform: scale(1); } }
+
+/* ---- The receipt opens into the app ----
+   intro.html gives the sheet the exact place of the page's panel, and says how far that is
+   from the small receipt (--x --y --w --h). So it grows out from behind the receipt, white
+   on white, while the print fades. */
+.intro-stage { animation: intro-out 130ms ease 1890ms forwards; }
+.intro-sheet {
+  position: absolute;
+  border-radius: var(--r-panel);
+  background: var(--white);
+  box-shadow: var(--shadow-panel);
+  opacity: 0;
+  transform-origin: 0 0;
+  animation: intro-in-full 1ms linear 1885ms forwards, intro-open 420ms cubic-bezier(0.22, 1, 0.36, 1) 1890ms both, intro-gone 220ms ease 2110ms forwards;
+}
+@keyframes intro-open { from { transform: translate(var(--x), var(--y)) scale(var(--w), var(--h)); } to { transform: none; } }
+@keyframes intro-gone { from { opacity: 1; } to { opacity: 0; } }
+.has-intro .app-page > .workspace { animation: intro-in 1ms linear 2100ms both; }
+.has-intro .app-page > .topbar { animation: intro-bar 320ms var(--ease-out) 1980ms both; }
+@keyframes intro-bar { from { opacity: 0; transform: translateY(-16px); } }
+@keyframes intro-in-full { to { opacity: 1; } }
+@keyframes intro-in { from { opacity: 0; } }
+@keyframes intro-out { to { opacity: 0; } }

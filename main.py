@@ -134,11 +134,11 @@ def history_page(request: Request, q: str = "", page: str = "1", partial: str = 
 # The app's own files, which the service worker keeps on the device so the app opens
 # fast. Pages and receipts are never kept: they always come live from the server.
 # CSS and JS go by their ?v= addresses (asset()), so a changed file is a new entry.
-SHELL_ASSETS = ["css/base.css", "css/app.css", "css/receipt.css", "css/seal.css", "css/form.css",
+SHELL_ASSETS = ["css/base.css", "css/app.css", "css/intro.css", "css/receipt.css", "css/seal.css", "css/form.css",
                 "css/history.css", "js/seal.js", "js/session.js", "js/share.js", "js/form.js", "js/history.js",
                 "js/app.js"]
 SHELL_FILES = [f"/static/fonts/Geist-{w}.woff2" for w in ("Regular", "Medium", "SemiBold", "Bold", "ExtraBold")] + [
-    "/static/img/nalo-logo.svg", "/static/img/grain.png", "/static/img/icon-32.png",
+    "/static/img/nalo-logo.svg", "/static/img/seal.svg", "/static/img/grain.png", "/static/img/icon-32.png",
     "/static/img/icon-192.png", "/static/manifest.webmanifest"]
 
 

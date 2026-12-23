@@ -9,3 +9,19 @@
   <meta name="apple-mobile-web-app-title" content="Receipts">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="format-detection" content="telephone=no">
+  {#- The app's intro (partials/intro.html): only when the installed app is opened, once
+      per opening, and never with "reduce motion". Add ?intro to any address to see it.
+      Decided here, before the first paint, so the page never flashes first. -#}
+  <link rel="stylesheet" href="{{ asset('css/intro.css') }}">
+  <script nonce="{{ request.state.nonce }}">
+    (function () {
+      try {
+        if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        var app = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+        var asked = /[?&]intro\b/.test(location.search);
+        if (!asked && (!app || sessionStorage.getItem("nalo-intro"))) return;
+        sessionStorage.setItem("nalo-intro", "seen");
+        document.documentElement.classList.add("has-intro");
+      } catch (e) { /* no storage: no intro */ }
+    })();
+  </script>

@@ -1,0 +1,70 @@
+{#- The app's intro: the life of a receipt in two and a half seconds. It starts as the
+    picture the phone shows while the app opens (Nalo's logo on a white disc, on blue).
+    A comet of Nalo's colours circles in, the disc unfolds into a receipt, the orange dot
+    signs it and becomes the seal, and the receipt opens into the app. The logo is only
+    ever printed on the paper; it is never bent or redrawn.
+    app_head.html decides if it plays; the timing is in css/intro.css. A tap or any key
+    skips it. Without JavaScript nothing here shows. -#}
+<div class="app-intro" id="app-intro" aria-hidden="true">
+  <div class="intro-blue"></div>
+  <div class="intro-sheet" id="intro-sheet"></div>
+  <div class="intro-stage">
+    <div class="intro-wave"></div>
+    <div class="intro-receipt">
+      <div class="intro-disc-shadow"></div>
+      <div class="intro-paper-shadow"></div>
+      <div class="intro-paper">
+        <div class="intro-print">
+          <div class="intro-band nalo-field"></div>
+          <img class="intro-logo" src="/static/img/nalo-logo.svg" alt="" width="106" height="30">
+          <div class="intro-line intro-amount"></div><span class="intro-ghs">GHS</span><div class="intro-line intro-figure"></div>
+          <div class="intro-line intro-l1"></div><div class="intro-line intro-l2"></div>
+          <div class="intro-line intro-l3"></div><div class="intro-line intro-l4"></div>
+          <div class="intro-line intro-l5"></div>
+          <svg class="intro-ink" viewBox="0 0 230 320"><path pathLength="1" d="M26 284 C32 256 45 243 44 260 C43 276 34 292 42 285 C53 274 57 249 66 250 C75 251 60 288 70 284 C79 280 82 262 90 264 C98 266 86 285 96 282 C104 279 110 259 117 265 C124 271 108 287 134 277"/></svg>
+          <img class="intro-seal" id="intro-seal" alt="" width="70" height="70">
+        </div>
+      </div>
+      <div class="intro-pen"><div class="intro-dot"></div></div>
+    </div>
+    <div class="intro-plane"><div class="intro-spin">
+      <div class="intro-tail"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="intro-arm"><div class="intro-dot"></div></div>
+    </div></div>
+  </div>
+</div>
+<script nonce="{{ request.state.nonce }}">
+  (function () {
+    var root = document.documentElement;
+    var intro = document.getElementById("app-intro");
+    if (!root.classList.contains("has-intro")) { intro.remove(); return; }
+    var sheet = document.getElementById("intro-sheet");
+    document.getElementById("intro-seal").src = "/static/img/seal.svg";   // only fetched when it plays
+
+    // The sheet's place is the page's own white panel; it starts the size of the small receipt
+    function place() {
+      var panel = document.querySelector(".workspace .panel").getBoundingClientRect();
+      var scale = matchMedia("(min-width: 900px) and (min-height: 640px)").matches ? 1.3 : 1;
+      var width = 230 * scale, height = 320 * scale;
+      sheet.style.left = panel.left + "px";
+      sheet.style.top = panel.top + "px";
+      sheet.style.width = panel.width + "px";
+      sheet.style.height = panel.height + "px";
+      sheet.style.setProperty("--x", (intro.clientWidth - width) / 2 - panel.left + "px");
+      sheet.style.setProperty("--y", (intro.clientHeight - height) / 2 - panel.top + "px");
+      sheet.style.setProperty("--w", width / panel.width);
+      sheet.style.setProperty("--h", height / panel.height);
+    }
+    function end() {
+      root.classList.remove("has-intro");
+      intro.remove();
+      removeEventListener("keydown", end, true);
+    }
+    document.addEventListener("DOMContentLoaded", place);
+    addEventListener("load", place);
+    intro.addEventListener("pointerdown", end);
+    addEventListener("keydown", end, true);
+    sheet.addEventListener("animationend", function (event) { if (event.animationName === "intro-gone") end(); });
+    setTimeout(end, 4000);   // whatever happens, the app is never left behind it
+  })();
+</script>
