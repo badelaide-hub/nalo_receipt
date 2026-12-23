@@ -1,0 +1,17 @@
+# Leave everything out, then let in only what the app needs. A private file added
+# to the folder later (keys, databases, notes) can never end up in the image.
+*
+!requirements.txt
+!main.py
+!auth.py
+!database.py
+!history.py
+!pdf.py
+!receipts.py
+!signing.py
+!verify.py
+!static
+!templates
+!tools
+tools/*
+!tools/backup.py

@@ -1,0 +1,14 @@
+# Caddy puts the app on the internet and looks after https by itself.
+# Replace receipts.example.com with the address in BASE_URL.
+
+receipts.example.com {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	request_body {
+		max_size 64KB
+	}
+	# Caddy installed on the server itself:
+	reverse_proxy 127.0.0.1:8020
+	# Caddy running in Docker: let it join the "nalo-receipts" network, and use instead
+	# reverse_proxy nalo-receipts:8000
+}

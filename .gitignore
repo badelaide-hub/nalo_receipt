@@ -11,6 +11,8 @@ __pycache__/
 *.pem
 *.key
 .env
+data/
+backups/
 
 # Receipts made while testing
 *.pdf
